@@ -2,7 +2,7 @@
 
 Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `npm run dev` with Node 26. Use `npm run build` for a static Vite deployment. No API keys are required.
 
-- Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Stockfish takes over if the model fails to load. The first human-style reply downloads the model and ONNX runtime. Stockfish uses a separate worker, a depth ceiling and a time budget.
+- Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Stockfish covers a turn if Maia fails or needs over 950 ms. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
 - The 200–2800 slider controls a target. The mapping to Stockfish skill and Maia sampling is approximate and has not been benchmarked as a rating. The puzzle rating is a local training score that changes by 15 after a first mistake or an unassisted solution.
 - Coach supports PGN replay, FEN positions, opening search, best moves and principal variations scored from the side to move. Saher uses rules for move explanations. Courses include 16 guided exercises. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
 - Progress and settings live in local storage on one browser. There is no account service or cross-device sync.
@@ -18,3 +18,11 @@ Run `npm test` to replay the bundled lines. Run `npx playwright install chromium
 - [Stockfish.js 19](https://github.com/nmrugg/stockfish.js/tree/v19.0.0) lite single-threaded browser distribution under GPLv3. [Source and build instructions](https://github.com/nmrugg/stockfish.js). See public/GPL.txt.
 - [Cburnett chess pieces](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett) by Colin M.L. Burnett, GPL. Inter by the Inter Project Authors under SIL OFL. Saher portrait generated for sq64.
 - The app source is released under AGPLv3. Third-party assets retain their respective licenses.
+
+## Coach and game review
+
+Coach has the same opponent controls as Play. Choose Analysis board for two-sided play and imports. The history button opens games saved on this browser in IndexedDB. Both modes grade moves in the background. Opening a partially graded game finishes its quick review. Review also offers a longer search, retry, best continuations and annotated PGN export. Games played before saving was introduced can be reviewed by importing a PGN.
+
+Stockfish evaluations are converted to a win probability proxy using a logistic curve with a 275 centipawn scale. Accuracy is the mean of 100 exp(−3.6 × probability loss) over scored moves. Book and forced moves are excluded. The rating display is a training heuristic anchored toward 1200 for small samples, shown from three scored moves. It has no competitive calibration. The opening covers the first ten move pairs and recognized lines. Endgames start at 20 or fewer points of combined non-pawn material. Brilliant flags a top move offering material to a lower-value piece while retaining an equal or better evaluation. Great flags a large gap to the second candidate. Short searches can misclassify sacrifices, misses and turning points.
+
+Use `URL=http://localhost:4173 node review-test.js` after starting Vite preview for a mobile browser check of dark mode, Coach, review and saved games.

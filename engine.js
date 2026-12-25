@@ -1,18 +1,19 @@
 let maia,
   pending = new Map(),
   seq = 0;
+export function warmMaia() {
+  if (maia) return;
+  maia = new Worker(new URL("./maia.js", import.meta.url), { type: "module" });
+  maia.onmessage = ({ data }) => pending.get(data.id)?.(data.move);
+  maia.onerror = () => {
+    for (let callback of pending.values()) callback(null);
+    maia.terminate();
+    maia = null;
+  };
+  maia.postMessage({ warm: true });
+}
 export function human(game, elo, rating) {
-  if (!maia) {
-    maia = new Worker(new URL("./maia.js", import.meta.url), {
-      type: "module",
-    });
-    maia.onmessage = ({ data }) => pending.get(data.id)?.(data.move);
-    maia.onerror = () => {
-      for (let callback of pending.values()) callback(null);
-      maia.terminate();
-      maia = null;
-    };
-  }
+  warmMaia();
   const id = ++seq;
   return new Promise((resolve) => {
     const done = (m) => {
@@ -20,7 +21,7 @@ export function human(game, elo, rating) {
       clearTimeout(timer);
       resolve(m);
     };
-    const timer = setTimeout(() => done(null), 12000);
+    const timer = setTimeout(() => done(null), 950);
     pending.set(id, done);
     maia.postMessage({
       id,
@@ -32,37 +33,81 @@ export function human(game, elo, rating) {
     });
   });
 }
-export function fish(game, depth, level, lines, callback) {
-  const worker = new Worker("/stockfish-19-lite-single.js");
-  let analysis = [];
-  worker.onmessage = ({ data }) => {
-    if (data === "uciok") {
+// One reusable engine per role. A cancelled search is discarded with its worker.
+export class Engine {
+  warm() {
+    if (this.worker) return;
+    const worker = (this.worker = new Worker("/stockfish-19-lite-single.js"));
+    // Loading the script early lets the worker compile WASM while settings are open.
+    worker.onerror = () => this.dispose();
+  }
+  search(fen, depth, level, lines, ms, callback) {
+    if (this.running) this.dispose();
+    let worker = (this.worker ??= new Worker("/stockfish-19-lite-single.js"));
+    this.running = true;
+    let analysis = [];
+    const finish = (move) => {
+      clearTimeout(this.timer);
+      this.running = false;
+      callback(move, analysis);
+    };
+    const fail = () => {
+      this.dispose();
+      finish(null);
+    };
+    this.timer = setTimeout(fail, ms + 8000);
+    function go() {
       for (const [name, val] of [
         ["Skill Level", level],
         ["MultiPV", lines],
-        ["Hash", 16],
       ])
         worker.postMessage("setoption name " + name + " value " + val);
-      worker.postMessage("position fen " + game.fen());
-      worker.postMessage(
-        "go depth " + depth + " movetime " + (level === 20 ? 3500 : 1500),
-      );
+      worker.postMessage("position fen " + fen);
+      worker.postMessage("go depth " + depth + " movetime " + ms);
     }
-    let m = data.match(/multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)/);
-    if (m)
-      analysis[m[1] - 1] = {
-        score: m[2] === "mate" ? "M" + m[3] : (+m[3] / 100).toFixed(2),
-        moves: m[4].trim().split(" "),
-      };
-    if (data.startsWith("bestmove")) {
-      worker.terminate();
-      callback(data.split(" ")[1], analysis);
-    }
-  };
-  worker.onerror = () => {
-    worker.terminate();
-    callback(null, []);
-  };
-  worker.postMessage("uci");
-  return () => worker.terminate();
+    worker.onmessage = ({ data }) => {
+      if (data === "uciok") {
+        this.ready = true;
+        worker.postMessage("setoption name Hash value 16");
+        go();
+      }
+      let m = data.match(/multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)/);
+      if (m)
+        analysis[m[1] - 1] = {
+          cp: m[2] === "mate" ? Math.sign(+m[3]) * 10000 : +m[3],
+          score: m[2] === "mate" ? "M" + m[3] : (+m[3] / 100).toFixed(2),
+          moves: m[4].trim().split(" "),
+        };
+      if (data.startsWith("bestmove")) finish(data.split(" ")[1]);
+    };
+    worker.onerror = fail;
+    if (this.ready) go();
+    else worker.postMessage("uci");
+    return () => {
+      if (this.worker === worker && this.running && worker.onerror === fail)
+        this.dispose();
+    };
+  }
+  dispose() {
+    clearTimeout(this.timer);
+    this.worker?.terminate();
+    this.worker = null;
+    this.running = false;
+    this.ready = false;
+  }
+}
+const opponent = new Engine(),
+  hints = new Engine();
+export function warmOpponent() {
+  opponent.warm();
+}
+export function fish(game, depth, level, lines, callback, playing = false) {
+  return (playing ? opponent : hints).search(
+    game.fen(),
+    depth,
+    level,
+    lines,
+    playing ? 240 : 750,
+    callback,
+  );
 }

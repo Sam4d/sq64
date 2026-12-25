@@ -3,9 +3,15 @@ import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href };
 let session;
-self.onmessage = async ({ data: { id, elo, rating, board, turn, moves } }) => {
+self.onmessage = async ({
+  data: { id, elo, rating, board, turn, moves, warm },
+}) => {
   try {
     session ??= ort.InferenceSession.create("/maia3-5m.fp16.onnx");
+    if (warm) {
+      await session;
+      return;
+    }
     const index = (s) =>
       s.charCodeAt(0) - 97 + 8 * (turn === "w" ? s[1] - 1 : 8 - s[1]);
     const tokens = new Float32Array(768);
