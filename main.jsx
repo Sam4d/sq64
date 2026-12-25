@@ -7,6 +7,10 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { Chess } from "chess.js";
 import {
+  Menu,
+  Trophy,
+  Frown,
+  Handshake,
   Moon,
   Sun,
   History,
@@ -41,6 +45,9 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import { Evaluation } from "./Evaluation";
+import { comment, verdict, finalWords } from "./dialogue";
+import { unlock, soundMove, soundResult } from "./sound";
 import Board, { pieceName } from "./Board";
 import Saher from "./Saher";
 import Review, { Badge, Trends } from "./Review";
@@ -121,20 +128,6 @@ function explanation(g, m) {
     (why || "Look for your opponent’s best reply.")
   );
 }
-let audio;
-function tick(capture) {
-  if (!audio) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain(),
-    t = audio.currentTime;
-  o.frequency.value = capture ? 360 : 550;
-  o.frequency.exponentialRampToValueAtTime(120, t + 0.07);
-  g.gain.value = 0.12;
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(t + 0.09);
-}
 function Icon({ title, children, onClick }) {
   return (
     <button className="icon" title={title} aria-label={title} onClick={onClick}>
@@ -193,7 +186,7 @@ function App() {
     [coords, setCoords] = saved("coords", true),
     [depth, setDepth] = saved("depth", 14),
     [lines, setLines] = saved("lines", 2),
-    [palette, setPalette] = saved("palette", "Sage");
+    [palette, setPalette] = saved("palette", "Slate");
   const [base, setBase] = state(initial),
     [moves, record] = state([]),
     [cursor, seek] = state(0),
@@ -212,10 +205,10 @@ function App() {
     [failed, fail] = state(false),
     [search, query] = state(""),
     [fen, input] = state("");
-  const [night, dark] = saved(
-    "night",
-    matchMedia("(prefers-color-scheme: dark)").matches,
-  );
+  const [night, dark] = saved("night", true);
+  const [menu, expand] = state(false),
+    [meter, toggleMeter] = saved("meter", true);
+  const [pendingTab, queueTab] = state("");
   const [study, studyMode] = state(false),
     [report, openReport] = state(null),
     [games, listGames] = state([]),
@@ -272,6 +265,34 @@ function App() {
   effect(() => {
     if (active && !past && over && !end) finish(outcome);
   }, [active, past, over, end, outcome]);
+  const resultName = verdict(end, side);
+  const resultReason =
+    end !== "Draw"
+      ? end
+      : repetition
+        ? "Threefold repetition"
+        : game.isStalemate()
+          ? "Stalemate"
+          : game.isInsufficientMaterial()
+            ? "Insufficient material"
+            : "Fifty-move rule";
+  const announced = useRef(null);
+  effect(() => {
+    if (!active || !resultName || announced.current === id.current) return;
+    announced.current = id.current;
+    if (sound) soundResult(resultName);
+    show(resultName);
+  }, [active, resultName, sound]);
+  effect(() => {
+    function escape(e) {
+      if (e.key === "Escape") {
+        show("");
+        expand(false);
+      }
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   function current() {
     const rows = [];
     for (const [i, r] of grades.entries()) {
@@ -324,7 +345,7 @@ function App() {
     [history, book],
   );
   effect(() => {
-    if (!setup && innerWidth <= 760) window.scrollTo(0, 0);
+    document.querySelector("main:not(.review) aside")?.scrollTo(0, 0);
   }, [tab, task, active]);
   effect(() => {
     fetch("/book.json")
@@ -356,6 +377,7 @@ function App() {
   }
   function reset(f = initial, c = "w", t = null) {
     clear();
+    show("");
     setColor(c);
     setBase(f);
     record([]);
@@ -370,15 +392,18 @@ function App() {
     clock({});
     query("");
   }
-  function navigate(name) {
+  function navigate(name, confirmed = false) {
+    expand(false);
     if (name === tab) {
       openReport(null);
       return;
     }
-    if (report) {
-      openReport(null);
+    if (active && !outcome && play && !confirmed) {
+      queueTab(name);
+      show("Leave game?");
+      return;
     }
-    if (active && !outcome && play && !confirm("Leave this game?")) return;
+    openReport(null);
     reset();
     studyMode(false);
     setTab(name);
@@ -395,7 +420,7 @@ function App() {
   function commit(m) {
     clear();
     let a = new Chess(game.fen()).move(m);
-    if (sound) tick(a.captured);
+    if (sound) soundMove(a);
     record([...moves.slice(0, cursor), a.lan]);
     seek(cursor + 1);
   }
@@ -414,7 +439,8 @@ function App() {
         }
         fail(true);
         say(
-          a.san + " isn’t the training line. Try again or ask me for a hint.",
+          a.san +
+            "? I admire the confidence. Try a different move or ask for a hint.",
         );
         return;
       }
@@ -575,15 +601,20 @@ function App() {
   const advice = thinking
     ? "I’m checking the position with Stockfish…"
     : msg ||
+      (active && resultName ? finalWords[resultName] : null) ||
       (coached && active && lastMine >= 0
         ? feedback?.label
-          ? all[lastMine].san + " · " + feedback.label + ". " + feedback.note
+          ? all[lastMine].san +
+            " · " +
+            feedback.label +
+            ". " +
+            comment(feedback, all[lastMine], lastMine)
           : feedback?.error
             ? "I couldn’t evaluate that move."
             : "Checking " + all[lastMine].san + "…"
         : null) ||
       (solved
-        ? "Well played! You found the line."
+        ? "You found it. There goes my perfectly good lecture."
         : task?.note ||
           (puzzle
             ? "Look for checks, captures and threats."
@@ -591,11 +622,11 @@ function App() {
               ? "Play both sides, load a position, or ask me to find the strongest move."
               : setup
                 ? coached
-                  ? "I’ll grade each move you play and point out better options."
-                  : "Play a move to start, or pick your opponent and clock."
+                  ? "I’ll grade every move. Yes, even the ones you call “creative.”"
+                  : "Your move. Try to keep both rooks this time."
                 : outcome
                   ? "Let’s review the turning points together."
-                  : "Need a hand? Ask for a hint and I’ll show you the best move."));
+                  : "Stuck? Tap the hint button. I won’t tell the pawns."));
   const historyPanel =
     setup || training ? null : (
       <>
@@ -631,6 +662,7 @@ function App() {
           {(!active || !time || outcome) && (
             <>
               <button
+                aria-label="Previous move"
                 disabled={!cursor}
                 onClick={() => {
                   clear();
@@ -640,6 +672,7 @@ function App() {
                 <ChevronLeft />
               </button>
               <button
+                aria-label="Next move"
                 disabled={!past}
                 onClick={() => {
                   clear();
@@ -682,8 +715,7 @@ function App() {
             <Icon
               title="Resign"
               onClick={() => {
-                if (confirm("Resign this game?"))
-                  finish(sides[opposite(side)] + " wins by resignation");
+                show("Resign game?");
               }}
             >
               <Flag />
@@ -709,7 +741,11 @@ function App() {
           <button
             className="secondary"
             onClick={() => {
-              if (outcome || confirm("End this game?")) reset();
+              if (outcome) reset();
+              else {
+                queueTab("");
+                show("Leave game?");
+              }
             }}
           >
             <RotateCcw />
@@ -753,15 +789,40 @@ function App() {
     );
   return (
     <div
+      className={"app" + (menu ? " expanded" : "")}
       data-theme={palette}
       onPointerDown={() => {
-        if (sound && !audio && window.AudioContext) audio = new AudioContext();
+        if (sound) unlock();
       }}
     >
-      <header>
+      <div className="mobileBar" inert={!!modal || menu}>
+        <Icon title="Navigation" onClick={() => expand(true)}>
+          <Menu />
+        </Icon>
+        <button className="logo" onClick={() => navigate("Play")}>
+          <img src="/mark.svg" />
+          sq64
+        </button>
+        <Icon title="Settings" onClick={() => show("Settings")}>
+          <Settings />
+        </Icon>
+      </div>
+      {menu && (
+        <button
+          className="shade"
+          aria-label="Close navigation"
+          onClick={() => expand(false)}
+        />
+      )}
+      <header
+        inert={!!modal}
+        onClick={(e) => {
+          if (e.target.closest("button")) expand(false);
+        }}
+      >
         <div className="bar">
           <button className="logo" onClick={() => navigate("Play")}>
-            <img src="/mark.svg" />
+            <img src="/mark.svg" alt="" />
             sq64
           </button>
           <nav>
@@ -788,7 +849,10 @@ function App() {
             </Icon>
             <Icon
               title={sound ? "Mute" : "Unmute"}
-              onClick={() => mute(!sound)}
+              onClick={() => {
+                if (!sound) unlock();
+                mute(!sound);
+              }}
             >
               {sound ? <Volume2 /> : <VolumeX />}
             </Icon>
@@ -811,23 +875,41 @@ function App() {
       {report ? (
         <Review
           key={report.id + "-" + report.moves.length}
+          inert={!!modal || menu}
           data={report}
           book={book}
           coords={coords}
           close={() => openReport(null)}
         />
       ) : (
-        <main className={setup ? "setup" : active ? "playing" : ""}>
+        <main
+          inert={!!modal || menu}
+          className={
+            setup ? "setup" : active ? "playing" : coach ? "study" : "training"
+          }
+          key={tab + String(study)}
+        >
           <section>
             {player(flip ? "w" : "b")}
-            <Board
-              key={tab + base + String(flip)}
-              moves={visible}
-              {...{ game, flip, move, hint, enabled, coords }}
-            />
+            <div className={"frame " + (meter && !training ? "" : "plain")}>
+              {meter && !training && (
+                <Evaluation
+                  game={game}
+                  flip={flip}
+                  live={coach}
+                  draw={over && !game.isCheckmate()}
+                  score={!cursor ? 0 : grades[cursor - 1]?.score}
+                />
+              )}
+              <Board
+                key={tab + base + String(flip)}
+                moves={visible}
+                {...{ game, flip, move, hint, enabled, coords }}
+              />
+            </div>
             {player(flip ? "b" : "w")}
           </section>
-          <aside>
+          <aside key={tab + String(setup) + String(study)}>
             <div className="panel">
               {setup ? (
                 <>
@@ -1046,7 +1128,12 @@ function App() {
             </div>
             <div className="saher">
               <Saher
-                mood={solved ? "Solved" : coached ? feedback?.label : null}
+                mood={
+                  solved
+                    ? "Solved"
+                    : resultName ||
+                      (coached ? feedback?.label : failed ? "Mistake" : null)
+                }
               />
               <div>
                 <b>Saher</b> <small>Coach</small>
@@ -1100,6 +1187,8 @@ function App() {
         <div className="back" onClick={() => show("")}>
           <div
             role="dialog"
+            aria-modal="true"
+            aria-label={modal}
             className="panel"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1109,7 +1198,80 @@ function App() {
                 <X />
               </Icon>
             </div>
-            {modal === "Clock running" ? (
+            {modal === "Leave game?" ? (
+              <>
+                <p>
+                  Your moves will stay in Saved games for review. This game will
+                  end.
+                </p>
+                <div className="seg">
+                  <button onClick={() => show("")}>Keep playing</button>
+                  <button
+                    className="danger"
+                    onClick={() =>
+                      pendingTab ? navigate(pendingTab, true) : reset()
+                    }
+                  >
+                    Leave game
+                  </button>
+                </div>
+              </>
+            ) : modal === "Resign game?" ? (
+              <>
+                <p>
+                  This counts as a defeat. You can review your moves afterward.
+                </p>
+                <div className="seg">
+                  <button onClick={() => show("")}>Keep playing</button>
+                  <button
+                    className="danger"
+                    onClick={() => {
+                      show("");
+                      finish(sides[opposite(side)] + " wins by resignation");
+                    }}
+                  >
+                    Resign
+                  </button>
+                </div>
+              </>
+            ) : resultName && modal === resultName ? (
+              <>
+                <div className="result">
+                  <Saher mood={resultName} />
+                  <div>
+                    <strong>
+                      {resultName === "Victory" ? (
+                        <Trophy />
+                      ) : resultName === "Defeat" ? (
+                        <Frown />
+                      ) : (
+                        <Handshake />
+                      )}
+                      {resultReason}
+                    </strong>
+                    <p>{finalWords[resultName]}</p>
+                  </div>
+                </div>
+                {!!moves.length && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      show("");
+                      openReport(current());
+                    }}
+                  >
+                    Review game <ArrowRight />
+                  </button>
+                )}
+                <div className="seg">
+                  <button onClick={() => begin(true)}>
+                    <RotateCcw />
+                    Rematch
+                  </button>
+                  <button onClick={() => reset()}>New game</button>
+                </div>
+              </>
+            ) : modal === "Clock running" ? (
               <p>Finish this timed game to review saved games.</p>
             ) : modal === "Saved games" ? (
               <div className="list saved">
@@ -1155,6 +1317,14 @@ function App() {
                       <option key={x}>{x}</option>
                     ))}
                   </Select>
+                </label>
+                <label>
+                  Evaluation bar
+                  <input
+                    type="checkbox"
+                    checked={meter}
+                    onChange={() => toggleMeter(!meter)}
+                  />
                 </label>
                 <label>
                   Coordinates

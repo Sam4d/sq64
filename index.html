@@ -6,8 +6,7 @@
     <script>
       try {
         document.documentElement.dataset.mode =
-          (JSON.parse(localStorage.getItem("night")) ??
-          matchMedia("(prefers-color-scheme:dark)").matches)
+          (JSON.parse(localStorage.getItem("night")) ?? true)
             ? "dark"
             : "light";
       } catch {}

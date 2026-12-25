@@ -26,3 +26,11 @@ Coach has the same opponent controls as Play. Choose Analysis board for two-side
 Stockfish evaluations are converted to a win probability proxy using a logistic curve with a 275 centipawn scale. Accuracy is the mean of 100 exp(−3.6 × probability loss) over scored moves. Book and forced moves are excluded. The rating display is a training heuristic anchored toward 1200 for small samples, shown from three scored moves. It has no competitive calibration. The opening covers the first ten move pairs and recognized lines. Endgames start at 20 or fewer points of combined non-pawn material. Brilliant flags a top move offering material to a lower-value piece while retaining an equal or better evaluation. Great flags a large gap to the second candidate. Short searches can misclassify sacrifices, misses and turning points.
 
 Use `URL=http://localhost:4173 node review-test.js` after starting Vite preview for a mobile browser check of dark mode, Coach, review and saved games.
+
+## Interface and result checks
+
+New browsers default to dark mode and the Slate board. Saved preferences override these defaults. The evaluation bar shows Stockfish’s score from White’s perspective and follows the board orientation. A pending score displays an ellipsis. Use Settings to hide the bar during training games. The review graph and bar use a logistic display scale. Performance scrolls inside the review area.
+
+Move, capture, castling, check and result effects are original synthesized impacts. Saher uses layered vector artwork, expression changes and a library of move-specific quips. Reduced-motion preferences disable the animations.
+
+Use `URL=http://localhost:4173 node result-test.js` with the production preview to exercise victory, defeat, rematch, repetition and independent panel scrolling. The script supplies deterministic opponent replies in its browser context. The application and published engines are unchanged by the test.

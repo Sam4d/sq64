@@ -1,13 +1,27 @@
 import React, { useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import {
+  Gem,
+  Zap,
+  Star,
+  CheckCheck,
+  Check,
+  BookOpen,
+  MoveRight,
+  AlertTriangle,
+  HelpCircle,
+  Target,
+  Flame,
+  Download,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
   FlipVertical2,
 } from "lucide-react";
+import { Evaluation, Graph, scoreText } from "./Evaluation";
+import { comment } from "./dialogue";
 import Board from "./Board";
-import { useGrades, grades, stats, timeline, probability } from "./analysis";
+import { useGrades, grades, stats, timeline } from "./analysis";
 import Saher from "./Saher";
 import { cacheReview } from "./archive";
 export function Trends({ games }) {
@@ -35,20 +49,40 @@ export function Trends({ games }) {
     </div>
   );
 }
+const icons = {
+  Brilliant: Gem,
+  Great: Zap,
+  Best: Star,
+  Excellent: CheckCheck,
+  Good: Check,
+  Book: BookOpen,
+  Forced: MoveRight,
+  Inaccuracy: AlertTriangle,
+  Mistake: HelpCircle,
+  Miss: Target,
+  Blunder: Flame,
+};
 export function Badge({ label }) {
-  if (!label) return null;
+  const I = icons[label];
+  if (!I) return null;
   return (
     <span
-      className="grade"
-      style={{ background: grades[label][1] }}
+      className={"grade " + label}
+      style={{ "--tone": grades[label][1] }}
       title={label}
+      aria-label={label}
     >
-      {grades[label][0]}
+      <I
+        fill={
+          ["Great", "Best", "Blunder"].includes(label) ? "currentColor" : "none"
+        }
+      />
     </span>
   );
 }
-export default function Review({ data, book, coords, close }) {
+export default function Review({ data, book, coords, close, inert }) {
   const history = useMemo(() => timeline(data.base, data.moves), [data]);
+  const [summary, showStats] = useState(false);
   const [index, pick] = useState(0),
     [mode, view] = useState("played"),
     [note, say] = useState(""),
@@ -72,6 +106,9 @@ export default function Review({ data, book, coords, close }) {
   }, [rows, depth, data]);
   function jump(i) {
     showHint(false);
+    if (innerWidth <= 850 || innerHeight <= 610)
+      document.querySelector(".review aside")?.scrollTo(0, 0);
+    showStats(false);
     pick(i);
     view("played");
     say("");
@@ -88,7 +125,7 @@ export default function Review({ data, book, coords, close }) {
   React.useEffect(() => {
     const box = document.querySelector(".review .moves");
     if (box) box.scrollTop = (Math.floor(index / 2) - 1) * 44;
-  }, [index]);
+  }, [index, summary]);
   function download() {
     const board = new Chess(data.base);
     if (data.stored) {
@@ -122,6 +159,8 @@ export default function Review({ data, book, coords, close }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   const chart = rows.filter((a) => a.label);
+  if (data.outcome === "Draw" && chart.length === history.length)
+    chart[chart.length - 1] = { ...chart.at(-1), score: 0 };
   const key = chart
     .map((a, i) => (a.loss > 0.075 && a.label !== "Book" ? i : -1))
     .filter((i) => i >= 0);
@@ -139,7 +178,7 @@ export default function Review({ data, book, coords, close }) {
     } else say(a.san + " is legal. Try another idea or show the line.");
   }
   return (
-    <main className="review">
+    <main className="review" inert={inert}>
       <section>
         <div className="player">
           <button onClick={close}>
@@ -155,14 +194,30 @@ export default function Review({ data, book, coords, close }) {
             <FlipVertical2 />
           </button>
         </div>
-        <Board
-          key={index + "-" + mode + flip}
-          {...{ game, flip, coords }}
-          badge={mode === "played" && ready ? <Badge label={r.label} /> : null}
-          enabled={retry && !!ready}
-          move={attempt}
-          hint={retry && reveal ? r.best : null}
-        />
+        <div className="frame">
+          <Evaluation
+            game={game}
+            score={r?.score}
+            flip={flip}
+            live={!!preview || retry}
+            draw={
+              !preview &&
+              !retry &&
+              index === history.length - 1 &&
+              data.outcome === "Draw"
+            }
+          />
+          <Board
+            key={index + "-" + mode + flip}
+            {...{ game, flip, coords }}
+            badge={
+              mode === "played" && ready ? <Badge label={r.label} /> : null
+            }
+            enabled={retry && !!ready}
+            move={attempt}
+            hint={retry && reveal ? r.best : null}
+          />
+        </div>
         <div className="player scrub">
           <button
             aria-label="Previous move"
@@ -191,6 +246,8 @@ export default function Review({ data, book, coords, close }) {
             <ChevronRight />
           </button>
         </div>
+      </section>
+      <aside className={summary ? "showStats" : ""}>
         <div className="saher">
           <Saher mood={r?.label} />
           <div>
@@ -201,28 +258,23 @@ export default function Review({ data, book, coords, close }) {
                   ? "Find Stockfish’s choice for " +
                     (m.color === "w" ? "White" : "Black") +
                     "."
-                  : r?.note || "Checking this position…")}
+                  : comment(
+                      r,
+                      m,
+                      index,
+                      !data.stored || m.color === data.side,
+                    ) || "Checking this position…")}
             </p>
           </div>
         </div>
-      </section>
-      <aside>
-        <div className="panel">
+        <div className="panel reviewTop">
           <div className="row">
             <h2>
               {m.before.split(" ")[5]}
               {m.color === "w" ? ". " : "… "}
               {m.san} <Badge label={r?.label} /> {r?.label}
             </h2>
-            <b>
-              {ready
-                ? Math.abs(r.score) === 10000
-                  ? r.score > 0
-                    ? "M · White"
-                    : "M · Black"
-                  : (r.score / 100).toFixed(2)
-                : ""}
-            </b>
+            <b>{ready ? scoreText(chart[index].score) : "…"}</b>
           </div>
           <small>
             {opening?.[1] || data.engine + " · " + data.elo} · {r?.phase}
@@ -275,18 +327,7 @@ export default function Review({ data, book, coords, close }) {
               )}
             </>
           )}
-          <div className="graph">
-            {chart.map((a, i) => (
-              <button
-                key={i}
-                title={history[i].san + " · " + a.label}
-                onClick={() => jump(i)}
-                className={i === index ? "focus" : ""}
-              >
-                <i style={{ height: probability(a.score) * 100 + "%" }} />
-              </button>
-            ))}
-          </div>
+          <Graph {...{ chart, history, index, jump }} />
           <div className="row">
             <small>
               {rows.at(-1)?.error
@@ -302,24 +343,51 @@ export default function Review({ data, book, coords, close }) {
               {depth === 11 ? "Deeper review" : "Quick review"}
             </button>
           </div>
-          <div className="moves">
-            {history.map((a, i) => (
-              <button
-                className={i === index ? "picked" : ""}
-                key={i}
-                onClick={() => jump(i)}
-              >
-                {a.color === "w" && <small>{a.before.split(" ")[5]}.</small>}
-                {a.san}
-                <Badge label={rows[i]?.label} />
-              </button>
-            ))}
-          </div>
         </div>
-        <div className="panel summary">
-          <div className="row">
-            <h2>Performance</h2>
-            <button onClick={download}>Save PGN</button>
+        <div className="tabs">
+          <button
+            className={!summary ? "picked" : ""}
+            onClick={() => {
+              showStats(false);
+              document.querySelector(".review aside").scrollTop = 0;
+            }}
+          >
+            Moves
+          </button>
+          <button
+            className={summary ? "picked" : ""}
+            onClick={() => {
+              showStats(true);
+              document.querySelector(".review aside").scrollTop = 0;
+            }}
+          >
+            Performance
+          </button>
+          <button onClick={download} aria-label="Save PGN" title="Save PGN">
+            <Download />
+          </button>
+        </div>
+        <div hidden={summary} className="moves">
+          {history.map((a, i) => (
+            <button
+              className={i === index ? "picked" : ""}
+              key={i}
+              onClick={() => jump(i)}
+            >
+              {a.color === "w" && <small>{a.before.split(" ")[5]}.</small>}
+              {a.san}
+              <Badge label={rows[i]?.label} />
+            </button>
+          ))}
+        </div>
+        <div hidden={!summary} className="panel summary">
+          <div className="totals">
+            {players.map((c) => (
+              <div key={c}>
+                <small>{c === "w" ? "White" : "Black"} accuracy</small>
+                <b>{stats(forSide(c))[0]}</b>
+              </div>
+            ))}
           </div>
           <div className="stat">
             <b>Phase</b>
@@ -362,7 +430,7 @@ export default function Review({ data, book, coords, close }) {
                       a.label === label && history[i].color === c ? [i] : [],
                     );
                     jump(ids.find((i) => i > index) ?? ids[0]);
-                    window.scrollTo(0, 0);
+                    showStats(false);
                   }}
                 >
                   {forSide(c).filter((a) => a.label === label).length}

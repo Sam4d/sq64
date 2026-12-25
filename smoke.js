@@ -24,6 +24,7 @@ await p.waitForSelector(".arrow");
 console.log(await p.locator("aside").innerText());
 p.on("dialog", (d) => d.accept());
 await click("Puzzles");
+await click("Leave game");
 await click("Hint");
 await p.waitForSelector(".arrow");
 await click("Courses");

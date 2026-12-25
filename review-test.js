@@ -23,7 +23,11 @@ const shot = async (name) => {
   assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
 };
 await p.goto(process.env.URL || "http://localhost:4174/");
+await icon("Navigation");
+await icon("Light mode");
+await icon("Navigation");
 await icon("Dark mode");
+await icon("Navigation");
 await click("Coach");
 await shot("dark");
 await click("Stockfish");
@@ -59,14 +63,17 @@ await p
   .first()
   .tap();
 const download = p.waitForEvent("download");
-await click("Save PGN");
+await icon("Save PGN");
 assert.match((await download).suggestedFilename(), /\.pgn$/);
 await click("Back");
 await p.reload();
+await icon("Navigation");
 await icon("Saved games");
 await p.locator(".saved button").first().tap();
 await p.waitForSelector(".graph button:nth-child(8)");
 await p.setViewportSize({ width: 1280, height: 850 });
 await shot("review-wide");
+await click("Performance");
+await shot("performance");
 assert.deepEqual(errors, []);
 await browser.close();
