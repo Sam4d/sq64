@@ -53,10 +53,32 @@ export function comment(row, move, i, own = true) {
   if (!row?.label) return "";
   const list = lines[row.label];
   const quip = own
-    ? list[(i + move.to.charCodeAt(0) + Number(move.to[1])) % list.length]
+    ? list[
+        (variation + i + move.to.charCodeAt(0) + Number(move.to[1])) %
+          list.length
+      ]
     : row.loss > 0.075
       ? "They slipped. Did you spot it?"
       : "";
+  const names = { N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
+  if (own && row.loss > 0.075 && row.bestSan && row.best) {
+    const better = row.bestSan.startsWith("O-O")
+      ? "Try castling"
+      : "Try moving the " +
+        (names[row.bestSan[0]] || "pawn") +
+        " from " +
+        row.best.slice(0, 2) +
+        " to " +
+        row.best.slice(2, 4);
+    const reason = row.bestSan.endsWith("#")
+      ? " That’s checkmate."
+      : row.bestSan.endsWith("+")
+        ? " That puts their king in check."
+        : row.bestSan.includes("x")
+          ? " You get a capture there."
+          : "";
+    return quip + " " + better + "." + reason;
+  }
   return [quip, row.note].filter(Boolean).join(" ");
 }
 export function verdict(outcome, side) {
@@ -139,4 +161,185 @@ lines.Excellent.push(
 lines.Book.push(
   "Still on the map. Who gave you directions?",
   "The opening books approve. I sat on them to check.",
+);
+
+// Change the starting line between sessions without shuffling on clock ticks.
+const variation = Math.floor(Math.random() * 7919);
+const coaching = [
+  "Before you move, ask what they’d take if you skipped a turn. I call this the nap test.",
+  "Find your least useful piece. Give it a job. I’m exempt, obviously.",
+  "Check the square you want to land on. Who’s guarding it? I refuse to pay another ransom.",
+  "If two of your pieces line up, look for a sneaky bishop. I know a hallway ambush when I see one.",
+  "Count attackers, then defenders. Yes, this is the math part. I’ll wait.",
+  "A check is only useful if you like what happens next. I learned that from the vacuum.",
+  "Before a trade, picture the last capture. Who gets the last bite?",
+  "Look behind the piece you want to move. Was it guarding something expensive?",
+  "Find all their checks first. Paranoia is just good chess in a tiny hat.",
+  "Pick two moves. Give each one the meanest reply you can find. Be me for a minute.",
+  "If their king has one escape square, see who can cover it. I’ll guard the snacks.",
+  "Look for loose pieces on both sides. Free stuff is my second favorite food.",
+  "A pawn can’t walk back. Think twice before redecorating your king’s house.",
+  "Look for a knight jump that attacks two things. One paw, two problems.",
+  "Don’t chase the queen just because she’s famous. Improve a piece while you do it.",
+  "Ask what their last move stopped guarding. A door just opened somewhere.",
+  "Would you still like that square after their next move? Try seeing it from their chair.",
+  "If you’re winning, check for stalemate. No legal moves and no check means we split the tuna.",
+];
+export const tipAt = (i) => coaching[(i + variation) % coaching.length];
+export function nudge(game, i) {
+  if (game.inCheck())
+    return [
+      "King in check! Block it, take the attacker, or move the king.",
+      "Royal emergency. Find a safe square or stop the check.",
+      "Your king is yelling. Deal with the check before shopping for pawns.",
+    ][i % 3];
+  if (i % 3 === 0) return tipAt(i);
+  return [
+    "Look for a check, then a capture. Only then may we get fancy.",
+    "Imagine their best reply. Yes, let’s give them credit this once.",
+    "What’s their last move threatening? I’ve seen quieter ambushes at bath time.",
+    "Which piece needs help? Look for one with nobody guarding it.",
+    "Can you make two threats at once? Make them choose their headache.",
+    "Look for a move that forces a reply. I love limiting other people’s options.",
+  ][(i + variation) % 6];
+}
+export function lessonStep(task, cursor, game, names) {
+  if (!task?.note || !task?.line?.[cursor] || cursor === 0 || task.rep)
+    return task?.note;
+  if (cursor % 2)
+    return [
+      "Good. Let’s see what they do about that.",
+      "Your turn to sweat, opponent.",
+      "Nice. Let’s see their answer.",
+      "Now watch their reply.",
+      "Aha. Here comes the counter.",
+    ][(variation + cursor + task.i) % 5];
+  const a = game
+    .moves({ verbose: true })
+    .find((m) => m.lan === task.line[cursor]);
+  if (!a) return task.note;
+  const who = names[a.piece];
+  if (a.san.endsWith("#"))
+    return (
+      "Finish it! Find a check with your " + who + " that leaves no escape."
+    );
+  if (a.isKingsideCastle() || a.isQueensideCastle())
+    return "Time to tuck the king away. Castle and let the rook stretch its legs.";
+  if (a.promotion)
+    return "Your pawn is one step from a promotion. Pick the piece that keeps the win.";
+  if (game.inCheck())
+    return "Check! Can your " + who + " get the king out of trouble?";
+  if (a.san.endsWith("+"))
+    return "Keep them busy. Can your " + who + " give check?";
+  if (a.captured)
+    return (
+      "Their " + names[a.captured] + " is on the menu. Which piece can take it?"
+    );
+  if (a.piece === "p")
+    return (
+      "Look at the " + a.from[0] + "-pawn. What changes if it steps forward?"
+    );
+  return (
+    "Your " +
+    who +
+    " on " +
+    a.from +
+    " has a job. " +
+    task.note.split(". ").at(-1)
+  );
+}
+clues.r.push(
+  "Try your rook. Straight lines, no scenic detours.",
+  "That rook on {s} needs a little exercise.",
+  "Look down the rook’s row and column. Who’s in the way?",
+);
+clues.b.push(
+  "Your bishop on {s} has a very good angle on this.",
+  "Try your bishop. Follow its color across the board.",
+  "That bishop is staring down a diagonal. Follow the stare.",
+);
+clues.n.push(
+  "The knight on {s} can hop right over the drama.",
+  "Look at the knight on {s}. Two steps, then one sideways.",
+  "Try the knight on {s}. My favorite little troublemaker.",
+);
+clues.k.push(
+  "Your king on {s} can do this himself.",
+  "Try your king. One careful step at a time.",
+  "Your king needs to move. Check which squares are safe first.",
+);
+clues.q.push(
+  "Check the queen’s options from {s}. Drama is her specialty.",
+  "Try your queen. She can go straight or diagonally.",
+  "Your queen has range. Give her a reason to use it.",
+);
+clues.p.push(
+  "Check the pawn on {s}. Small, cheap, suspiciously useful.",
+  "Try your pawn. Straight to move, diagonally to take.",
+  "The pawn on {s} has a plan. Hear it out.",
+);
+oops.push(
+  "That move has been returned to sender.",
+  "Nice square. Shame about the chess.",
+  "I’m scratching that one off the list.",
+  "That was the rehearsal. Let’s do the good version.",
+  "My ears went flat. Try again.",
+  "I see the vision. The board disagrees.",
+  "I’ll look away while you fix that.",
+);
+cheers.push(
+  "I’m purring. Tell nobody.",
+  "That was so clean I’m checking your sleeves.",
+  "I take back one of the things I thought about you.",
+  "You saw the whole trick. I barely had time to judge.",
+  "That’s a keeper. I’m stealing it for my next game.",
+  "My favorite student. Please don’t make me regret typing that.",
+  "Another one down. Leave some glory for the cat.",
+);
+lines.Blunder.push(
+  "Did we keep the receipt?",
+  "The other side would like to send you flowers.",
+  "I need both paws to cover my eyes.",
+  "I’ve seen safer moves from a glass on a table edge.",
+);
+lines.Miss.push(
+  "The fish was right there.",
+  "We walked past the treasure to pick up a button.",
+  "Next time, check the forcing moves first.",
+);
+lines.Inaccuracy.push(
+  "Half a whisker off. Look again.",
+  "One small leak. Let’s plug it.",
+  "Close. Now give them fewer choices.",
+);
+lines.Good.push(
+  "Nice. They have to think now.",
+  "I can live with that. So can the rook, hopefully.",
+  "Keep that up and I’ll run out of material.",
+);
+lines.Best.push(
+  "Oh, you came to play.",
+  "Exactly. My ears just perked up.",
+  "That’s the one. Take a victory lap around the chair.",
+);
+lines.Brilliant.push(
+  "Frame it. Hang it above my food bowl.",
+  "You offered a piece and collected applause.",
+  "You calculated that? I almost dropped my tuna.",
+);
+lines.Book.push(
+  "Theory. My second favorite bedtime story.",
+  "Right out of the book. No pawprints on this page yet.",
+);
+lines.Forced.push(
+  "The only exit. I checked the windows.",
+  "A very exclusive list of options.",
+);
+lines.Excellent.push(
+  "I’d give that a nine out of nine lives.",
+  "So close to perfect I have to squint.",
+);
+lines.Great.push(
+  "Threaded the needle. Please return my yarn.",
+  "That move just saved us a very long conversation.",
 );

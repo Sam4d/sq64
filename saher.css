@@ -1,0 +1,161 @@
+.cat .actor {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cat .features {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cat .features g,
+.cat .features path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cat .blink,
+.cat .glasses,
+.cat .tears,
+.cat .speak,
+.cat .paw {
+  opacity: 0;
+}
+.saher button.cat,
+.saher button.cat:hover {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  min-height: 0;
+}
+.saher button.cat:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.shelf .daily .cat {
+  display: block;
+  flex: none;
+  height: 50px;
+  width: 50px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cat .blink {
+    animation: saherBlink 3.5s infinite;
+  }
+  .cat .speak {
+    animation: saherTalk 0.265s ease-in-out 6;
+    transform-origin: top;
+  }
+  .cat .glasses {
+    animation: saherShine 2s infinite;
+  }
+  .cat .tears {
+    animation: saherSob 0.85s infinite;
+  }
+  .cat .features .paw {
+    transform-origin: center bottom;
+    animation: saherWave 6s 1.7s infinite;
+  }
+  .cat.smug .features .paw {
+    animation-delay: 0s;
+  }
+  .cat:active .features .paw {
+    animation: saherHighFive 0.8s ease both;
+  }
+  @keyframes saherBlink {
+    0%,
+    19%,
+    25%,
+    87%,
+    92%,
+    100% {
+      opacity: 0;
+      transform: scaleY(0.04);
+    }
+    21%,
+    23%,
+    89%,
+    90% {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+  }
+  @keyframes saherTalk {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scaleY(0.08);
+    }
+    22%,
+    80% {
+      opacity: 1;
+    }
+    45% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes saherShine {
+    0%,
+    50%,
+    100% {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+    63% {
+      opacity: 0.9;
+    }
+    77% {
+      opacity: 0;
+      transform: translateX(17px);
+    }
+  }
+  @keyframes saherSob {
+    0% {
+      opacity: 0;
+      transform: translateY(-15px);
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(110px);
+    }
+  }
+  @keyframes saherWave {
+    0%,
+    25%,
+    100% {
+      opacity: 0;
+      transform: translateY(145px);
+    }
+    5%,
+    20% {
+      opacity: 1;
+      transform: translateY(0) rotate(-8deg);
+    }
+    10%,
+    17% {
+      transform: rotate(14deg);
+    }
+    14% {
+      transform: rotate(-10deg);
+    }
+  }
+  @keyframes saherHighFive {
+    0%,
+    100% {
+      opacity: 0;
+      transform: translateY(145px);
+    }
+    35%,
+    78% {
+      opacity: 1;
+      transform: rotate(13deg);
+    }
+    55% {
+      transform: rotate(-10deg);
+    }
+  }
+}

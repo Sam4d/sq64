@@ -246,3 +246,26 @@ export const contrasts = [
     "The seventh rank is already sealed. Finish on the eighth.",
   ],
 ];
+
+import { additions, studies } from "./curriculum.js";
+courses.push(...additions, ...studies);
+export const tracks = [
+  [
+    "First steps",
+    "Beginner",
+    [0, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35],
+  ],
+  ["Foundations", "Beginner", [1, 2, 3, 4, 9, 10, 21, 22]],
+  [
+    "Openings",
+    "Intermediate",
+    [5, 6, 7, 8, 16, 18, 19, 23, 36, 37, 38, 39, 40, 41, 42, 43],
+  ],
+  ["Strategy", "Intermediate", [44, 45, 46, 47]],
+  ["Tactics", "Intermediate", [17, 20, 48, 49, 50, 51, 52, 53, 54, 55]],
+  ["Mate patterns", "Intermediate", [56, 57, 58, 59, 60, 61, 62, 63, 64]],
+  ["Defense", "Advanced", [65, 66, 67, 68]],
+  ["Endgames", "Intermediate", [11, 12, 13, 69, 70, 71, 72, 73]],
+  ["Calculation", "Advanced", [14, 15, 74, 75, 76, 77, 78, 79, 80, 81]],
+];
+export const order = tracks.flatMap(([, , ids]) => ids);

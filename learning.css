@@ -97,22 +97,6 @@ main.library {
   font-weight: 450;
   color: var(--muted);
 }
-.filters {
-  display: flex;
-  gap: 6px;
-  overflow: auto;
-  scrollbar-width: none;
-}
-.filters button {
-  border-radius: 25px;
-  flex: none;
-  padding: 0 16px;
-  min-height: 40px;
-}
-.filters button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
-}
 .shelf .find {
   margin: 0;
   display: flex;
@@ -148,35 +132,6 @@ main.library {
 .tilegrid button > svg {
   color: var(--muted);
   width: 16px;
-}
-.tilegrid i {
-  height: 44px;
-  width: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #ffcb7c;
-  color: #542c04;
-}
-.tilegrid i svg {
-  height: 24px;
-  width: 24px;
-}
-.tilegrid .shade1 {
-  background: #a8befe;
-  color: #1e3276;
-}
-.tilegrid .shade2 {
-  background: #ffa699;
-  color: #791727;
-}
-.tilegrid .shade3 {
-  background: #90ddcd;
-  color: #064e44;
-}
-.tilegrid .shade4 {
-  background: #d7b7ff;
-  color: #532883;
 }
 .shelf details {
   margin-top: 10px;
@@ -284,5 +239,88 @@ main.library {
   }
   .practiceBtns button svg {
     display: none;
+  }
+}
+.courseFilters {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 7px;
+}
+.courseFilters select {
+  min-width: 0;
+  width: 100%;
+  padding: 0 26px 0 12px;
+  min-height: 44px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.courseFilters .select {
+  min-width: 0;
+}
+.courseFilters .select svg {
+  width: 15px;
+  right: 8px;
+}
+.tilegrid .lessonIcon,
+.lessonIcon {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  background: var(--raised);
+  border-radius: 14px;
+}
+.lessonIcon img:first-child {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.lessonIcon img + img {
+  position: absolute;
+  bottom: -3px;
+  right: -5px;
+  height: 22px;
+  width: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: #5c4530;
+}
+.lessonIcon img.ink {
+  background: #ffce80;
+}
+.lessonHeading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lessonHeading .lessonIcon {
+  height: 39px;
+  width: 39px;
+}
+.emptyShelf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.emptyShelf button {
+  color: var(--accent);
+}
+@media (max-width: 520px) {
+  .courseFilters {
+    gap: 5px;
+  }
+  .courseFilters select {
+    padding: 0 17px 0 7px;
+    font-size: 13px;
+  }
+  .courseFilters .select svg {
+    right: 4px;
+    width: 13px;
+  }
+  .tilegrid .lessonIcon {
+    width: 43px;
+    height: 43px;
   }
 }

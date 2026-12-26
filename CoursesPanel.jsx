@@ -1,32 +1,57 @@
 import React, { useState, useMemo } from "react";
+import Saher from "./Saher";
 import { Chess } from "chess.js";
 import {
-  BookOpen,
-  Swords,
-  ChessKnight,
-  ChessKing,
-  Target,
-  Flame,
+  Cat,
+  Fish,
+  ScanEye,
   Check,
   Lightbulb,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Route,
   Plus,
   Search,
-  GraduationCap,
 } from "lucide-react";
-import { courses, contrasts } from "./courses";
+import { courses, contrasts, tracks, order } from "./courses";
 import { pieceName } from "./Board";
 import { weakness } from "./report";
-const tracks = [
-  ["Foundations", GraduationCap, [0, 1, 2, 3, 4]],
-  ["Openings", BookOpen, [5, 6, 7, 8, 16, 18, 19, 23]],
-  ["Tactics", Target, [9, 10, 17, 20]],
-  ["Endgames", ChessKing, [11, 12, 13, 21, 22]],
-  ["Advanced", Swords, [14, 15]],
-];
+
+import { Select } from "./Settings";
+const extraPieces = {
+  82: "B",
+  83: "P",
+  84: "P",
+  85: "P",
+  92: "Q",
+  93: "R",
+  94: "P",
+  95: "R",
+};
+export function CourseIcon({ id }) {
+  const portrait = 200 + ((id * 17 + 3) % 53) * 50;
+  const move = courses[id]?.[2];
+  const piece = move
+    ? move.startsWith("O")
+      ? "K"
+      : (move.match(/^[KQRBN]/)?.[0] ?? "P")
+    : (extraPieces[id] ?? "N");
+  return (
+    <i aria-hidden="true" className="lessonIcon">
+      <img
+        loading="lazy"
+        decoding="async"
+        src={"/cats/" + portrait + ".webp"}
+        alt=""
+      />
+      <img
+        className={id < 53 ? "ivory" : "ink"}
+        alt=""
+        src={"/flat/" + (id < 53 ? "w" : "b") + piece + ".svg"}
+      />
+    </i>
+  );
+}
 const drills = [
   ["Queen vs king", "8/6k1/8/8/8/8/3K4/4Q3 w - - 0 1"],
   ["Rook vs king", "8/5k2/8/8/8/8/2K5/7R w - - 0 1"],
@@ -94,7 +119,18 @@ export function explainAlternative(a, task, i) {
     a.san +
     " takes a different route. " +
     (contrasts[task.i]?.[i / 2] ??
-      "The d-pawn has moved, so c6 and the king are on the same diagonal. Pin the knight now.")
+      (expected.captured
+        ? "Try taking their " +
+          pieceName[expected.captured] +
+          " with your " +
+          pieceName[expected.piece] +
+          "."
+        : "Try the " +
+          pieceName[expected.piece] +
+          " on " +
+          expected.from +
+          ". " +
+          task.note))
   );
 }
 export function Catalog({
@@ -108,19 +144,70 @@ export function Catalog({
   due,
   inert,
   daily,
+  libraryState,
 }) {
-  const [section, pick] = useState("All"),
-    [query, search] = useState(""),
+  const saved = libraryState.current;
+  const [section, pick] = useState(saved.section ?? "All"),
+    [level, setLevel] = useState(saved.level ?? "All"),
+    [status, setStatus] = useState(saved.status ?? "All"),
+    [query, search] = useState(saved.query ?? ""),
     [error, warn] = useState("");
   const report = useMemo(() => weakness(games), [games]);
+  const shelf = React.useRef(null);
+  React.useLayoutEffect(() => {
+    shelf.current.scrollTop = saved.scroll || 0;
+  }, []);
   const show = (t) => section === "All" || section === t;
+  const extras = level === "All" && status === "All";
   const match = (name) =>
     name.toLowerCase().includes(query.trim().toLowerCase());
+  const groups = tracks
+    .filter(([name, l]) => show(name) && (level === "All" || l === level))
+    .map(([name, l, ids]) => [
+      name,
+      l,
+      ids.filter(
+        (i) =>
+          match(courses[i][0] + " " + name + " " + courses[i][1]) &&
+          (status === "All" ||
+            done.includes(courses[i][0]) === (status === "Completed")),
+      ),
+    ])
+    .filter((t) => t[2].length);
+  const sequence = groups.flatMap((t) => t[2]);
+  const open = (i) => {
+    rememberList();
+    lesson(i, sequence);
+  };
+  function choose(section) {
+    pick(section);
+    search("");
+    setLevel("All");
+    setStatus("All");
+  }
+  const formats = [...defaults, ...repertoire].filter((e) =>
+    match(e.split("|")[1] || ""),
+  );
+  const gamesList = drills.filter(([n]) => match(n));
+  const showLines =
+    extras && show("Repertoire") && (!query || formats.length > 0);
+  const showDrills = extras && show("Drills") && gamesList.length > 0;
+  function rememberList() {
+    libraryState.current = {
+      section,
+      level,
+      status,
+      query,
+      scroll: shelf.current.scrollTop,
+    };
+  }
   function run(entry) {
+    rememberList();
     try {
       const t = parse(entry);
       reset(t.base, t.side, {
         ...t,
+        icon: 82 + [...defaults, ...repertoire].indexOf(entry),
         rep: true,
         note: "Play your prepared moves from memory. I’ll handle the other side.",
       });
@@ -129,7 +216,7 @@ export function Catalog({
     }
   }
   return (
-    <main className="library" inert={inert}>
+    <main ref={shelf} className="library" inert={inert}>
       <div className="shelf">
         <div className="row">
           <h1>Courses</h1>
@@ -139,7 +226,7 @@ export function Catalog({
           </b>
         </div>
         <button className="daily" onClick={daily}>
-          <Flame />
+          <Saher mood="Good" speech="daily" />
           <span>
             <b>{today.length >= 3 ? "Daily goal met" : "Today’s practice"}</b>
             <small>
@@ -152,21 +239,19 @@ export function Catalog({
           <button
             aria-pressed={section === "Repertoire"}
             onClick={() => {
-              pick("Repertoire");
-              search("");
+              choose("Repertoire");
             }}
           >
-            <Route />
+            <Fish />
             Repertoire
           </button>
           <button
             aria-pressed={section === "Drills"}
             onClick={() => {
-              pick("Drills");
-              search("");
+              choose("Drills");
             }}
           >
-            <ChessKing />
+            <Cat />
             Drills
           </button>
           <button
@@ -176,22 +261,47 @@ export function Catalog({
                 .scrollIntoView({ block: "start" })
             }
           >
-            <Target />
+            <ScanEye />
             Report
           </button>
         </div>
-        <div className="filters">
-          {["All", ...tracks.map((t) => t[0])].map((n) => (
-            <button
-              key={n}
-              aria-pressed={section === n}
-              onClick={() => {
-                pick(n);
-                search("");
-              }}
+        <div className="courseFilters">
+          {[
+            [
+              section,
+              (v) =>
+                ["Repertoire", "Drills"].includes(v) ? choose(v) : pick(v),
+              "Topic",
+              ["All", ...tracks.map((t) => t[0]), "Repertoire", "Drills"],
+              "All topics",
+            ],
+            [
+              level,
+              setLevel,
+              "Level",
+              ["All", "Beginner", "Intermediate", "Advanced"],
+              "All levels",
+            ],
+            [
+              status,
+              setStatus,
+              "Progress",
+              ["All", "Unfinished", "Completed"],
+              "Progress",
+            ],
+          ].map(([v, set, label, values, all]) => (
+            <Select
+              key={label}
+              aria-label={label}
+              value={v}
+              onChange={(e) => set(e.target.value)}
             >
-              {n}
-            </button>
+              {values.map((o) => (
+                <option key={o} value={o}>
+                  {o === "All" ? all : o}
+                </option>
+              ))}
+            </Select>
           ))}
         </div>
         <label className="find">
@@ -202,66 +312,62 @@ export function Catalog({
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        {tracks.map(
-          ([name, I, indices], idx) =>
-            show(name) &&
-            indices.some((i) => match(courses[i][0])) && (
-              <div key={name}>
-                <h2>{name}</h2>
-                <div className="tilegrid">
-                  {indices
-                    .filter((i) => match(courses[i][0]))
-                    .map((i) => {
-                      const [title, , path] = courses[i],
-                        finished = done.includes(title);
-                      return (
-                        <button
-                          key={i}
-                          aria-label={title}
-                          onClick={() => lesson(i)}
-                        >
-                          <i className={"shade" + idx}>
-                            <I />
-                          </i>
-                          <span>
-                            {title}
-                            <small>
-                              {finished
-                                ? "Completed"
-                                : path.includes(" ")
-                                  ? Math.ceil(path.split(" ").length / 2) +
-                                    " moves"
-                                  : "1 move"}
-                            </small>
-                          </span>
-                          {finished ? <Check /> : <ChevronRight />}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ),
+        {!sequence.length && !showLines && !showDrills && (
+          <div className="emptyShelf">
+            No lessons match.{" "}
+            <button onClick={() => choose("All")}>Clear filters</button>
+          </div>
         )}
-        {show("Repertoire") && (
+        {groups.map(([name, l, ids]) => (
+          <div key={name}>
+            <div className="row">
+              <h2>{name}</h2>
+              <small>
+                {l} · {ids.filter((i) => done.includes(courses[i][0])).length}/
+                {ids.length}
+              </small>
+            </div>
+            <div className="tilegrid">
+              {ids.map((i) => {
+                const [title, , path] = courses[i],
+                  finished = done.includes(title),
+                  moves = Math.ceil(path.split(" ").length / 2);
+                return (
+                  <button key={i} aria-label={title} onClick={() => open(i)}>
+                    <CourseIcon id={i} />
+                    <span>
+                      {title}
+                      <small>
+                        {finished
+                          ? "Completed"
+                          : moves + (moves === 1 ? " move" : " moves")}
+                      </small>
+                    </span>
+                    {finished ? <Check /> : <ChevronRight />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        {showLines && (
           <div>
             <h2>Opening repertoire</h2>
             <div className="tilegrid">
-              {[...defaults, ...repertoire]
-                .filter((e) => match(e.split("|")[1] || ""))
-                .map((entry) => (
-                  <button key={entry} onClick={() => run(entry)}>
-                    <i className="shade1">
-                      <Route />
-                    </i>
-                    <span>
-                      {entry.split("|")[1]}
-                      <small>
-                        Train as {entry[0] === "w" ? "White" : "Black"}
-                      </small>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                ))}
+              {formats.map((entry) => (
+                <button key={entry} onClick={() => run(entry)}>
+                  <CourseIcon
+                    id={82 + [...defaults, ...repertoire].indexOf(entry)}
+                  />
+                  <span>
+                    {entry.split("|")[1]}
+                    <small>
+                      Train as {entry[0] === "w" ? "White" : "Black"}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
             </div>
             <details>
               <summary>Add your own line</summary>
@@ -299,34 +405,34 @@ export function Catalog({
             </details>
           </div>
         )}
-        {show("Drills") && (
+        {showDrills && (
           <div>
             <h2>Play out an endgame</h2>
             <div className="tilegrid">
-              {drills
-                .filter(([n]) => match(n))
-                .map(([name, f]) => (
-                  <button
-                    key={name}
-                    onClick={() =>
-                      reset(f, "w", {
-                        name,
-                        line: [],
-                        drill: true,
-                        note: "Finish with checkmate against Stockfish. Careful, stalemate is a draw.",
-                      })
-                    }
-                  >
-                    <i className="shade3">
-                      <ChessKnight />
-                    </i>
-                    <span>
-                      {name}
-                      <small>Against Stockfish</small>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                ))}
+              {gamesList.map(([name, f]) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    rememberList();
+                    reset(f, "w", {
+                      name,
+                      line: [],
+                      icon: 92 + drills.findIndex((d) => d[0] === name),
+                      drill: true,
+                      note: "Finish with checkmate against Stockfish. Careful, stalemate is a draw.",
+                    });
+                  }}
+                >
+                  <CourseIcon
+                    id={92 + drills.findIndex((d) => d[0] === name)}
+                  />
+                  <span>
+                    {name}
+                    <small>Against Stockfish</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -365,17 +471,20 @@ export function Lesson({
         <ChevronLeft />
         All courses
       </button>
-      <h2>{task.name}</h2>
+      <div className="lessonHeading">
+        <CourseIcon id={task.i ?? task.icon ?? 82} />
+        <h2>{task.name}</h2>
+      </div>
       {task.drill && outcome ? (
         <b>{outcome}</b>
       ) : solved ? (
         <button
           className="primary"
           onClick={() =>
-            task.i < courses.length - 1 ? lesson(task.i + 1) : reset()
+            task.next?.length ? lesson(task.next[0], task.next) : reset()
           }
         >
-          Continue <ArrowRight />
+          {task.next?.length ? "Continue" : "Finish"} <ArrowRight />
         </button>
       ) : (
         <button className="secondary" disabled={auto} onClick={hintMe}>
@@ -387,7 +496,7 @@ export function Lesson({
     </>
   );
 }
-export function startLesson(i, reset) {
+export function startLesson(i, reset, sequence = order) {
   const [name, note, path, pre, f] = courses[i],
     g = new Chess(f);
   if (pre) pre.split(" ").forEach((m) => g.move(m));
@@ -395,6 +504,7 @@ export function startLesson(i, reset) {
     name,
     note,
     i,
+    next: sequence.slice(sequence.indexOf(i) + 1),
     line: path.split(" ").map((m) => g.move(m).lan),
   });
 }

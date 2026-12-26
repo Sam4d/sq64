@@ -308,7 +308,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
       </section>
       <aside className={summary ? "showStats" : ""}>
         <div className="saher">
-          <Saher mood={r?.label} />
+          <Saher mood={r?.label} speech={note || index + "-" + mode} />
           <div>
             <b>Saher</b>
             <p>

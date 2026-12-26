@@ -65,7 +65,7 @@ import {
   sides,
   opposite,
 } from "./rules.js";
-import { clue, cheers, oops } from "./dialogue";
+import { clue, cheers, oops, tipAt, nudge, lessonStep } from "./dialogue";
 import { trackMaia } from "./engine";
 import {
   Catalog,
@@ -481,6 +481,7 @@ function App() {
     box.scrollLeft = btn.offsetLeft - box.offsetLeft - box.clientWidth / 2;
   }, [moves, cursor, grades]);
   function clear() {
+    petSaher(0);
     arrow("");
     suggest("");
     say("");
@@ -569,6 +570,7 @@ function App() {
     seek(cursor + 1);
   }
   function move(m) {
+    petSaher(0);
     if (!enabled) return;
     if (setup) begin();
     if (task && !task.drill) {
@@ -583,7 +585,13 @@ function App() {
         if (sound) soundMove(a, true);
         say(
           puzzle
-            ? a.san + "? " + oops[attempts % oops.length]
+            ? a.san +
+                "? " +
+                oops[(attempts + cursor + (task.level ?? 0)) % oops.length] +
+                " " +
+                (attempts > 0
+                  ? "Tap Hint to narrow it down."
+                  : nudge(game, cursor + attempts + 1))
             : explainAlternative(a, task, cursor),
         );
         return;
@@ -672,6 +680,7 @@ function App() {
           ? "Thinking…"
           : "Get a hint";
   function hintMe() {
+    petSaher(0);
     if (hint.length === 2) {
       arrow(suggestion);
       say(explanation(game, suggestion));
@@ -701,8 +710,9 @@ function App() {
     seen,
     reset,
   });
-  function lesson(i) {
-    startLesson(i, reset);
+  const libraryState = useRef({});
+  function lesson(i, sequence) {
+    startLesson(i, reset, sequence);
   }
   function player(c) {
     const me = c === side,
@@ -753,6 +763,13 @@ function App() {
       </div>
     );
   }
+  const [pet, petSaher] = state(0);
+  effect(() => {
+    if (!pet) return;
+    const timer = setTimeout(() => petSaher(0), 5200);
+    return () => clearTimeout(timer);
+  }, [pet]);
+  const taps = useRef(0);
   const advice =
     active && turn !== side && engine === "Maia" && typeof loading === "number"
       ? "Loading Maia · " +
@@ -780,9 +797,9 @@ function App() {
                 : null) ||
               (solved
                 ? cheers[(seen.length + done.length) % cheers.length]
-                : task?.note ||
+                : lessonStep(task, cursor, game, pieceName) ||
                   (puzzle
-                    ? "Look for checks, captures and threats."
+                    ? nudge(game, cursor + (task?.level ?? 0))
                     : coach
                       ? "Play both sides, load a position, or ask me to find the strongest move."
                       : setup
@@ -791,7 +808,7 @@ function App() {
                           : "Your move. Try to keep both rooks this time."
                         : outcome
                           ? "Let’s review the turning points together."
-                          : "Stuck? Tap the hint button. I won’t tell the pawns."));
+                          : nudge(game, cursor)));
   const historyPanel =
     setup || training ? null : (
       <>
@@ -1071,6 +1088,7 @@ function App() {
         />
       ) : tab === "Courses" && !task ? (
         <Catalog
+          libraryState={libraryState}
           {...{
             lesson,
             done,
@@ -1200,28 +1218,42 @@ function App() {
             </div>
             <div className="saher">
               <Saher
+                speech={pet || advice}
+                onTap={() => petSaher(++taps.current)}
                 mood={
-                  wrong
-                    ? "Mistake"
-                    : solved
-                      ? "Solved"
-                      : resultName ||
-                        (coached ? feedback?.label : failed ? "Mistake" : null)
+                  pet
+                    ? "Pet"
+                    : hint
+                      ? "Hint"
+                      : wrong
+                        ? "Mistake"
+                        : solved
+                          ? "Solved"
+                          : resultName ||
+                            (coached
+                              ? feedback?.label
+                              : failed
+                                ? "Mistake"
+                                : null)
                 }
               />
               <div>
                 <b>Saher</b>{" "}
                 <small>
-                  {hint.length === 2
-                    ? "Piece hint"
-                    : hint
-                      ? "Suggested move"
-                      : "Coach"}
+                  {pet
+                    ? "Saher says"
+                    : hint.length === 2
+                      ? "Piece hint"
+                      : hint
+                        ? "Suggested move"
+                        : "Tap for a tip"}
                 </small>
                 <p aria-live="polite">
                   {plan.drawing
                     ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
-                    : advice}
+                    : pet
+                      ? tipAt(pet)
+                      : advice}
                 </p>
               </div>
             </div>

@@ -1,8 +1,21 @@
 import { Chess } from "chess.js";
-import { courses } from "./courses.js";
+import { courses, order } from "./courses.js";
 import fs from "node:fs";
+assert.deepEqual(
+  [...order].sort((a, b) => a - b),
+  courses.map((_, i) => i),
+);
+assert.equal(new Set(courses.map(([title]) => title)).size, courses.length);
 for (let [title, , line, pre, fen] of courses) {
   let g = new Chess(fen);
+  assert.equal(line.split(" ").length % 2, 1, title);
+  assert(
+    !g.isAttacked(
+      g.findPiece({ type: "k", color: g.turn() === "w" ? "b" : "w" })[0],
+      g.turn(),
+    ),
+    title,
+  );
   for (let m of [pre, line].filter(Boolean).join(" ").split(" "))
     g.move(m, { strict: true });
 }

@@ -645,7 +645,7 @@ textarea {
 .cat.devastated {
   background-position: 100% 100%;
 }
-.cat svg {
+.cat > svg {
   position: absolute;
   top: -5px;
   right: -6px;
@@ -653,7 +653,7 @@ textarea {
   filter: drop-shadow(0 1px 2px #21140b);
   animation: glint 2s ease-in-out infinite;
 }
-.cat.devastated svg {
+.cat.devastated > svg {
   top: 52%;
   color: #8dddfb;
   animation: tear 1.6s infinite;
