@@ -68,6 +68,7 @@ for (const mobile of [true, false]) {
   assert.equal(await p.locator(".marked,.planRoute").count(), 0);
   if (mobile) {
     await btn("Done").tap();
+    await p.waitForSelector(".start", { state: "visible" });
     for (const [width, height] of [
       [360, 740],
       [375, 667],
@@ -87,7 +88,7 @@ for (const mobile of [true, false]) {
         ];
       });
       console.log(width, m);
-      assert(m[0] && m[1] <= m[2] + 1);
+      assert(m[0] && m[1] > 0 && m[1] <= m[2] + 1);
     }
   }
   assert.deepEqual(errors, []);
