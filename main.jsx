@@ -709,32 +709,42 @@ function App() {
         !(puzzle && a.san.endsWith("#") && cursor === task.line.length - 1)
       ) {
         const after = new Chess(a.after);
+        function feedback(reply) {
+          if (!puzzle) return explainAlternative(a, task, cursor);
+          const response = reply ? new Chess(a.after).move(reply) : null;
+          const comment =
+            oops[(attempts + cursor + (task.level ?? 0)) % oops.length];
+          const detail = response
+            ? "They can reply " +
+              response.san +
+              (response.captured
+                ? " and take your " + pieceName[response.captured] + "."
+                : ".")
+            : after.isDraw()
+              ? "That ends in a draw."
+              : nudge(game, cursor + 1);
+          return a.san + "? " + comment + " " + detail;
+        }
         function reject(reply) {
           miss();
           bounce(a);
           count((n) => n + 1);
           if (sound) soundMove(a, true);
-          const response = reply ? new Chess(a.after).move(reply) : null;
-          say(
-            puzzle
-              ? a.san +
-                  "? " +
-                  oops[(attempts + cursor + (task.level ?? 0)) % oops.length] +
-                  " " +
-                  (response
-                    ? "They can reply " +
-                      response.san +
-                      (response.captured
-                        ? " and take your " + pieceName[response.captured] + "."
-                        : ".")
-                    : after.isDraw()
-                      ? "That ends in a draw."
-                      : nudge(game, cursor + 1))
-              : explainAlternative(a, task, cursor),
-          );
+          const message = feedback(reply);
+          say(message);
+          return message;
         }
-        if (!puzzle) {
-          reject();
+        if (!puzzle || !task.personal) {
+          const message = reject();
+          if (puzzle && !after.isGameOver()) {
+            judge.current.search(a.after, 11, 20, 1, 300, (_, lines) => {
+              const reply = lines[0]?.moves[0];
+              if (reply)
+                say((previous) =>
+                  previous === message ? feedback(reply) : previous,
+                );
+            });
+          }
           return;
         }
         function decide(cp, reply) {

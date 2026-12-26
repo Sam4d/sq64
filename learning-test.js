@@ -77,6 +77,8 @@ try {
   await page.waitForSelector(".wrong");
   assert.equal(await value("rating"), lower);
   await page.waitForSelector(".wrong", { state: "hidden" });
+  if (!new Chess(bad.after).isGameOver())
+    await page.getByText(/They can reply/).waitFor({ timeout: 12000 });
   await click("Next puzzle");
   await click("Hint");
   assert.equal((await value("missed")).length, 2);
