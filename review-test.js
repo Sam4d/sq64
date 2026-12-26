@@ -56,7 +56,9 @@ await shot("report");
 await icon("Next move");
 await click("Retry");
 await click("Hint");
-await p.waitForSelector(".arrow");
+await p.waitForSelector(".arrow.source");
+await click("Show move");
+await p.waitForSelector(".arrow.route");
 await p
   .locator(".review .panel button")
   .filter({ hasText: "Show line" })

@@ -9,7 +9,17 @@ export const pieceName = {
   q: "queen",
   n: "knight",
 };
-function Board({ game, flip, move, hint, enabled, coords, moves, badge }) {
+function Board({
+  game,
+  flip,
+  move,
+  hint,
+  enabled,
+  coords,
+  moves,
+  badge,
+  setName = "polar",
+}) {
   const callback = useRef(move);
   React.useLayoutEffect(() => {
     callback.current = move;
@@ -17,7 +27,7 @@ function Board({ game, flip, move, hint, enabled, coords, moves, badge }) {
   const stable = React.useCallback((m) => callback.current(m), []);
   return (
     <Surface
-      {...{ game, flip, hint, enabled, coords, moves, badge }}
+      {...{ game, flip, hint, enabled, coords, moves, badge, setName }}
       move={stable}
     />
   );
@@ -31,6 +41,7 @@ const Surface = React.memo(function Surface({
   coords,
   moves,
   badge,
+  setName,
 }) {
   const [selected, select] = useState(null),
     [promo, promote] = useState(null);
@@ -196,46 +207,18 @@ const Surface = React.memo(function Surface({
                 "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
               zIndex: s === last?.to ? 4 : 2,
             }}
-            src={"/pieces/" + p.color + p.type.toUpperCase() + ".svg"}
+            src={"/" + setName + "/" + p.color + p.type.toUpperCase() + ".svg"}
           />
         );
       })}
-      {hint &&
-        !selected &&
-        (() => {
-          const a = squares.indexOf(hint.slice(0, 2)),
-            b = squares.indexOf(hint.slice(2, 4));
-          const x = (a % 8) * 10 + 5,
-            y = (a >> 3) * 10 + 5,
-            dx = ((b % 8) - (a % 8)) * 10,
-            dy = ((b >> 3) - (a >> 3)) * 10;
-          const length = Math.hypot(dx, dy),
-            angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-          return (
-            <svg
-              viewBox="0 0 80 80"
-              className="arrow"
-              aria-label={"Suggested move " + hint}
-            >
-              <g
-                transform={
-                  "translate(" + x + " " + y + ") rotate(" + angle + ")"
-                }
-              >
-                <circle
-                  r="3.9"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth=".52"
-                />
-                <path
-                  d={`M3.8 -.68 H${length - 4.1} v-1.55 L${length - 0.35} 0 L${length - 4.1} 2.23 V.68 H3.8Z`}
-                  fill="currentColor"
-                />
-              </g>
-            </svg>
-          );
-        })()}
+      {hint && (
+        <HintArrow
+          squares={squares}
+          hint={hint}
+          dragging={!!selected}
+          game={game}
+        />
+      )}
       {badge && last && (
         <div
           className="marker"
@@ -266,3 +249,120 @@ const Surface = React.memo(function Surface({
   );
 });
 export default Board;
+
+function HintArrow({ squares, hint, dragging, game }) {
+  const from = hint.slice(0, 2),
+    a = squares.indexOf(from);
+  const x = (a % 8) * 10 + 5,
+    y = (a >> 3) * 10 + 5;
+  if (a < 0) return null;
+  if (hint.length === 2) {
+    // The arrow points *at* the source, never along the move.
+    const inwardX = x > 65 ? -1 : 1,
+      inwardY = y < 15 ? -1 : 1;
+    return (
+      <svg
+        viewBox="0 0 80 80"
+        className="arrow source"
+        role="img"
+        aria-label={
+          "Move the " + pieceName[game.get(from).type] + " on " + from
+        }
+      >
+        <g
+          transform={
+            "translate(" +
+            x +
+            " " +
+            y +
+            ") scale(" +
+            inwardX +
+            " " +
+            inwardY +
+            ")"
+          }
+        >
+          <rect
+            x="-4.65"
+            y="-4.65"
+            width="9.3"
+            height="9.3"
+            rx="1.4"
+            stroke="currentColor"
+            strokeWidth=".65"
+            fill="none"
+          />
+          <path
+            d="M5.15 -6.35L6.35 -5.15L4.7 -3.5L5.8 -2.4L2.15 -2.15L2.4 -5.8L3.5 -4.7Z"
+            fill="currentColor"
+            stroke="#382811"
+            strokeLinejoin="round"
+            strokeWidth=".22"
+          />
+        </g>
+      </svg>
+    );
+  }
+  const b = squares.indexOf(hint.slice(2, 4));
+  if (b < 0) return null;
+  const tx = (b % 8) * 10 + 5,
+    ty = (b >> 3) * 10 + 5;
+  const knight = game.get(from)?.type === "n";
+  const horizontal = Math.abs(tx - x) > Math.abs(ty - y);
+  const cx = knight && horizontal ? tx : x,
+    cy = knight && !horizontal ? ty : y;
+  const distance = Math.hypot(tx - cx, ty - cy);
+  const u = (tx - cx) / distance,
+    v = (ty - cy) / distance;
+  const length = Math.hypot(tx - x, ty - y);
+  const sx = x + 3.65 * (knight ? (cx - x) / 20 : (tx - x) / length);
+  const sy = y + 3.65 * (knight ? (cy - y) / 20 : (ty - y) / length);
+  return (
+    <svg
+      viewBox="0 0 80 80"
+      className={"arrow route" + (knight ? " knight" : "")}
+      role="img"
+      aria-label={"Suggested move " + hint}
+      opacity={dragging ? 0.7 : 1}
+    >
+      <circle
+        cx={x}
+        cy={y}
+        r="3.8"
+        stroke="currentColor"
+        strokeWidth=".6"
+        fill="none"
+      />
+      <path
+        d={
+          "M" +
+          sx +
+          " " +
+          sy +
+          (knight ? " L" + cx + " " + cy : "") +
+          " L" +
+          (tx - 3 * u) +
+          " " +
+          (ty - 3 * v)
+        }
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        transform={
+          "translate(" +
+          tx +
+          " " +
+          ty +
+          ") rotate(" +
+          (Math.atan2(v, u) * 180) / Math.PI +
+          ")"
+        }
+        d="M-.15 0L-3.95 -2.35V2.35Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}

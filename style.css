@@ -23,7 +23,7 @@
   --action: #ffb545;
   --selected: #fff1da;
   --hover: #e6e6e9;
-  --rail: 110px;
+  --rail: 68px;
   --top: 0px;
   --bar: 28px;
   --gutter: clamp(16px, 2.4vw, 44px);
@@ -414,7 +414,6 @@ section {
   width: 12.5%;
   pointer-events: none;
   padding: 0.45%;
-  transition: transform 185ms cubic-bezier(0.2, 0.68, 0.26, 1);
 }
 .held {
   transition: none;
@@ -627,105 +626,63 @@ textarea {
   color: color-mix(in srgb, var(--ink) 76%, var(--muted));
 }
 .cat {
-  width: 86px;
-  height: 86px;
-  margin: -5px;
-  overflow: visible;
-  filter: drop-shadow(0 4px 3px #0003);
+  display: block;
+  flex: none;
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 13px;
+  background: url("/saher-anime.webp") 0 0/200% 200%;
+  box-shadow: inset 0 0 0 1px #ffffff24;
+  animation: appear 0.18s ease;
 }
-.cat :is(.ear, .eye, .head, .jaw, .glasses, .tear) {
-  transform-box: fill-box;
-  transform-origin: center;
+.cat.smug {
+  background-position: 0 100%;
 }
-.cat .head {
-  animation: sway 6s ease-in-out infinite;
-  transform-origin: 50% 85%;
+.cat.stunned {
+  background-position: 100% 0;
 }
-.cat .ear {
-  animation: twitch 6s infinite;
-  transform-origin: 50% 100%;
+.cat.devastated {
+  background-position: 100% 100%;
 }
-.cat .eye {
-  animation: blink 5s infinite;
+.cat svg {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  color: #ffbf5b;
+  filter: drop-shadow(0 1px 2px #21140b);
+  animation: glint 2s ease-in-out infinite;
 }
-.cat .tear {
-  animation: weep 2s infinite;
-}
-.cat .glasses {
-  animation: drop 0.4s ease-out;
-}
-.cat .jaw {
-  animation: gasp 0.5s ease-in-out 2;
-}
-.cat.tears .head {
-  animation: shake 0.28s ease-in-out 3;
+.cat.devastated svg {
+  top: 52%;
+  color: #8dddfb;
+  animation: tear 1.6s infinite;
 }
 @keyframes appear {
   from {
     opacity: 0;
   }
 }
-@keyframes sway {
+@keyframes glint {
   0%,
   100% {
-    transform: rotate(-4deg);
+    transform: scale(0.86) rotate(-8deg);
   }
   50% {
-    transform: rotate(3deg) translateY(2px);
+    transform: scale(1.12) rotate(9deg);
   }
 }
-@keyframes twitch {
-  0%,
-  60%,
-  70%,
-  100% {
-    transform: none;
-  }
-  64% {
-    transform: rotate(-14deg);
-  }
-}
-@keyframes blink {
-  0%,
-  54%,
-  59%,
-  100% {
-    transform: scaleY(1);
-  }
-  56% {
-    transform: scaleY(0.05);
-  }
-}
-@keyframes drop {
-  from {
-    transform: translateY(-32px);
-    opacity: 0;
-  }
-}
-@keyframes shake {
-  25% {
-    transform: rotate(6deg);
-  }
-  75% {
-    transform: rotate(-6deg);
-  }
-}
-@keyframes weep {
+@keyframes tear {
   0% {
-    transform: translateY(-4px);
     opacity: 0;
+    transform: translateY(-5px);
   }
-  40% {
+  35% {
     opacity: 1;
   }
   100% {
-    transform: translateY(8px);
     opacity: 0;
-  }
-}
-@keyframes gasp {
-  50% {
-    transform: scale(1.4);
+    transform: translateY(19px);
   }
 }
 .list,
@@ -1083,7 +1040,6 @@ textarea {
 }
 @media (max-width: 1050px) {
   :root {
-    --rail: 86px;
     --gutter: 16px;
   }
   .logo {
@@ -1126,7 +1082,7 @@ textarea {
     left: 0;
     top: 0;
     bottom: 0;
-    width: 224px;
+    width: 192px;
     z-index: 45;
     display: none;
   }
@@ -1464,5 +1420,463 @@ textarea {
   }
   .review .tabs {
     background: var(--bg);
+  }
+}
+
+/* Compact navigation and shared control sizes */
+:root {
+  --rail-icon: 43px;
+  --action: #ffb958;
+}
+:root[data-mode="dark"] {
+  --bg: #111214;
+  --surface: #1c1e22;
+  --raised: #282b30;
+  --border: #36393f;
+  --hover: #33373e;
+  --selected: #392e20;
+  --accent: #ffbe65;
+}
+.app[data-theme="Slate"] {
+  --light: #e0e7ee;
+  --dark: #8098af;
+}
+@media (min-width: 851px) and (min-height: 611px) {
+  header {
+    background: var(--bg);
+    overflow: visible;
+  }
+  .bar {
+    padding: 20px 0 12px;
+    gap: 34px;
+  }
+  .bar .logo {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 16px;
+    letter-spacing: -0.8px;
+  }
+  .bar .logo img {
+    width: 26px;
+  }
+  nav {
+    gap: 9px;
+  }
+  nav button,
+  .tools .icon,
+  .tools .profile {
+    position: relative;
+    width: var(--rail-icon);
+    height: var(--rail-icon);
+    border-radius: 12px;
+  }
+  nav svg {
+    width: 22px;
+    height: 22px;
+  }
+  nav button span,
+  .tools .icon:after {
+    position: absolute;
+    left: calc(100% + 14px);
+    z-index: 20;
+    visibility: hidden;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+    border-radius: 7px;
+    padding: 7px 12px;
+    pointer-events: none;
+    box-shadow: 0 3px 12px #0002;
+  }
+  .tools .icon:after {
+    content: attr(title);
+  }
+  nav button:is(:hover, :focus-visible) span,
+  .tools .icon:is(:hover, :focus-visible):after {
+    visibility: visible;
+  }
+  nav button.current:before {
+    content: "";
+    height: 24px;
+    background: var(--accent);
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    position: absolute;
+    left: -12px;
+  }
+  .tools {
+    gap: 2px;
+  }
+  .tools .profile {
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+  }
+  .tools svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+button:not(.square) {
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s,
+    transform 0.13s;
+}
+button:active:not(.square, :disabled, .graph button) {
+  transform: translateY(1px);
+}
+button:focus-visible {
+  outline-offset: 1px;
+}
+.panel,
+.saher,
+aside > .moves {
+  box-shadow: 0 4px 12px #0000000a;
+}
+.panel .primary {
+  min-height: 48px;
+  box-shadow:
+    inset 0 1px #ffdfaa,
+    inset 0 -3px #cf822a,
+    0 3px 6px #0001;
+  background: linear-gradient(#ffc66e, #ffb44a);
+  color: #2e1b06;
+  border-radius: 11px;
+}
+.panel .primary:hover:not(:disabled) {
+  background: linear-gradient(#ffcf81, #ffbf61);
+}
+.panel .primary:active:not(:disabled) {
+  box-shadow: inset 0 2px 2px #be771d55;
+  transform: translateY(2px);
+}
+.panel .secondary,
+.controls button,
+.time select,
+.tabs button:not(.picked),
+.reviewTop > .row:nth-child(3) button {
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  box-shadow: 0 1px 2px #0001;
+  border-radius: 9px;
+}
+.panel .secondary svg {
+  width: 17px;
+  height: 17px;
+}
+.setup .panel > .row:first-child,
+.playing .panel > .row:first-child {
+  margin-right: -6px;
+}
+.setup .panel > .row:first-child .icon {
+  color: var(--muted);
+}
+.setup .panel > .row:first-child .icon:hover {
+  color: var(--ink);
+}
+.setup .panel {
+  gap: clamp(15px, 2.15vh, 24px);
+}
+.setup .seg,
+.setup .choices {
+  gap: 4px;
+  background: color-mix(in srgb, var(--bg) 86%, var(--surface));
+  padding: 4px;
+  border-radius: 12px;
+}
+.setup :is(.seg, .choices) button {
+  min-height: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  background: none;
+  border-radius: 8px;
+  gap: 7px;
+  font-weight: 560;
+}
+.setup :is(.seg, .choices) button.picked {
+  background: var(--raised);
+  color: var(--ink);
+  border-color: var(--border);
+  box-shadow: 0 1px 4px #0002;
+}
+[data-mode="light"] .setup :is(.seg, .choices) button.picked {
+  background: white;
+}
+.setup .seg button.picked svg {
+  color: var(--accent);
+}
+.setup .seg svg {
+  height: 18px;
+  width: 18px;
+  stroke-width: 2;
+}
+.setup .choices button {
+  flex-direction: row;
+  font-size: 13px;
+}
+.setup .choices img,
+.setup .choices svg {
+  width: 24px;
+  height: 24px;
+}
+.setup .choices svg {
+  padding: 3px;
+}
+.setup label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 540;
+}
+.opponentSetup {
+  position: relative;
+}
+.opponentSetup label {
+  justify-content: end;
+  font-size: 0;
+  height: 44px;
+  gap: 0;
+  margin: 0;
+}
+.opponentSetup label strong {
+  color: var(--accent);
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.matchName {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+}
+.matchName > div {
+  display: grid;
+  gap: 2px;
+}
+.matchName b {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.35px;
+}
+.matchName svg {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+.avatar {
+  overflow: hidden;
+  flex: none;
+}
+.avatar .rival {
+  width: 100%;
+  height: 100%;
+}
+.playerName {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.engineNote {
+  font-size: 12px;
+}
+.opponentSetup input[type="range"] {
+  margin: 18px 0 12px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  box-shadow: 0 1px 4px #0006;
+  transition: transform 0.14s;
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.arrow {
+  color: #ff9819;
+  opacity: 1;
+}
+.arrow.source {
+  filter: drop-shadow(0 1px 1px #302008bb);
+}
+.arrow.route {
+  opacity: 0.86;
+}
+.saher {
+  gap: 16px;
+  padding: 16px;
+}
+.saher small {
+  font-weight: 550;
+}
+.saher p {
+  line-height: 1.48;
+}
+.controls {
+  gap: 5px;
+}
+.playing .controls button {
+  min-height: 40px;
+}
+.controls button:not(.icon) {
+  min-width: 44px;
+}
+.controls .icon:not(:disabled):hover {
+  color: #ff7a75;
+}
+@media (min-width: 851px) and (min-height: 611px) {
+  .playing .panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  .playing .panel > * {
+    grid-column: 1/-1;
+  }
+  .playing .panel > .secondary {
+    grid-column: span 1;
+    min-height: 44px;
+  }
+  .playing .panel > .secondary:last-child:not(.secondary + .secondary) {
+    grid-column: 1/-1;
+  }
+  .playing .panel .controls button {
+    min-height: 42px;
+    flex: 1;
+  }
+  .playing .panel .controls .icon {
+    flex: 0 0 42px;
+  }
+  .saher {
+    min-height: 116px;
+  }
+}
+@media (max-width: 1050px) {
+  .engineNote {
+    display: none;
+  }
+  .matchName b {
+    font-size: 13px;
+  }
+  .matchName {
+    gap: 8px;
+  }
+  .setup :is(.seg, .choices) button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .setup .panel {
+    padding: 16px;
+  }
+  .saher {
+    padding: 13px;
+    gap: 12px;
+  }
+  .cat {
+    width: 66px;
+    height: 66px;
+  }
+}
+@media (max-height: 780px) {
+  .setup .panel {
+    gap: 13px;
+    padding: 18px;
+  }
+  .saher {
+    padding: 13px;
+  }
+  .setup :is(.seg, .choices) button {
+    min-height: 38px;
+    height: 38px;
+  }
+  .opponentSetup input[type="range"] {
+    margin: 14px 0 9px;
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .setup .panel {
+    gap: 10px 12px;
+    padding: 13px 15px;
+  }
+  .setup .panel > :nth-child(4) {
+    min-width: 0;
+  }
+  .setup .panel .choices button {
+    font-size: 0;
+    gap: 0;
+    height: 36px;
+    min-height: 36px;
+  }
+  .setup .panel .seg button {
+    height: 36px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .setup .time select {
+    min-height: 44px;
+  }
+  .setup .primary {
+    min-height: 44px;
+  }
+  .setup .panel > .row:first-child {
+    height: 28px;
+  }
+  .matchName,
+  .opponentSetup label {
+    height: 36px;
+  }
+  .matchName svg {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+  }
+  .opponentSetup input[type="range"] {
+    margin: 11px 0 7px;
+  }
+  .playing .panel .controls button {
+    min-width: 0;
+  }
+  .panel .primary {
+    font-size: 14px;
+    min-height: 42px;
+  }
+  .panel .secondary {
+    font-size: 13px;
+  }
+  .saher {
+    gap: 12px;
+  }
+  .saher p {
+    line-height: 1.35;
+  }
+  .cat {
+    width: 60px;
+    height: 60px;
+    border-radius: 11px;
+  }
+  .setup .seg,
+  .setup .choices {
+    gap: 2px;
+  }
+}
+@media (max-width: 360px) {
+  .matchName b {
+    font-size: 12px;
+  }
+  .matchName svg {
+    width: 30px;
+    height: 30px;
+  }
+  .setup .panel {
+    padding: 12px;
+  }
+  .playing .primary svg,
+  .playing .secondary svg {
+    display: none;
   }
 }

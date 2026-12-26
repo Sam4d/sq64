@@ -31,6 +31,13 @@ Use `URL=http://localhost:4173 node review-test.js` after starting Vite preview 
 
 New browsers default to dark mode and the Slate board. Saved preferences override these defaults. The evaluation bar shows Stockfish’s score from White’s perspective and follows the board orientation. A pending score displays an ellipsis. Use Settings to hide the bar during training games. The review graph and bar use a logistic display scale. Performance scrolls inside the review area.
 
-Move, capture, castling, check and result effects are original synthesized impacts. Saher uses layered vector artwork, expression changes and a library of move-specific quips. Reduced-motion preferences disable the animations.
+Move, capture, castling, check and result effects are original synthesized impacts. Saher uses original anime reaction portraits, expression changes and a library of move-specific quips. Reduced-motion preferences disable the animations.
 
 Use `URL=http://localhost:4173 node result-test.js` with the production preview to exercise victory, defeat, rematch, repetition and independent panel scrolling. The script supplies deterministic opponent replies in its browser context. The application and published engines are unchanged by the test.
+
+
+## Hints and opponents
+
+In Play, Coach, courses, puzzles and review retries, the first hint marks the moving piece. Select **Show move** to see a route, including an L-shaped turn for a knight. Analysis mode displays full lines immediately. Each 50-point rating step has a named cat and an avatar. These are cosmetic identities for the configured engine.
+
+Polar is an original frost-blue piece set. Rebuild its SVGs with `node make-pieces.js`. The earlier Cburnett set remains under Settings → Pieces → Classic. Saher’s expression sheet was generated for sq64. Audio impacts are synthesized in the browser.

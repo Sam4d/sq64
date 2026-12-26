@@ -11,6 +11,9 @@ import {
   Trophy,
   Frown,
   Handshake,
+  ChartNoAxesCombined,
+  Eye,
+  EyeOff,
   Moon,
   Sun,
   History,
@@ -49,6 +52,7 @@ import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
 import { unlock, soundMove, soundResult } from "./sound";
 import Board, { pieceName } from "./Board";
+import { Opponent, catName } from "./Opponent";
 import Saher from "./Saher";
 import Review, { Badge, Trends } from "./Review";
 import { timeline, useGrades } from "./analysis";
@@ -191,6 +195,8 @@ function App() {
     [moves, record] = state([]),
     [cursor, seek] = state(0),
     [hint, arrow] = state(""),
+    [suggestion, suggest] = state(""),
+    [setName, choosePieces] = saved("pieces", "polar"),
     [msg, say] = state(""),
     [analysis, result] = state([]),
     [fallback, warn] = state(false),
@@ -305,6 +311,7 @@ function App() {
       moves,
       side,
       engine,
+      opponent: catName(elo),
       elo,
       tab,
       outcome: past ? end : outcome,
@@ -371,6 +378,7 @@ function App() {
   }, [moves, cursor, grades]);
   function clear() {
     arrow("");
+    suggest("");
     say("");
     result([]);
     busy(false);
@@ -420,7 +428,7 @@ function App() {
   function commit(m) {
     clear();
     let a = new Chess(game.fen()).move(m);
-    if (sound) soundMove(a);
+    if (sound) soundMove(a, a.color === side);
     record([...moves.slice(0, cursor), a.lan]);
     seek(cursor + 1);
   }
@@ -513,15 +521,45 @@ function App() {
     return fish(game, depth, 20, lines, (move, data) => {
       busy(false);
       if (!move) return say("Stockfish unavailable.");
-      arrow(move);
-      say(explanation(game, move));
+      if (coach) {
+        arrow(move);
+        say(explanation(game, move));
+      } else pieceHint(move);
       result(data);
     });
   }, [thinking, game]);
+  function pieceHint(move) {
+    const square = move.slice(0, 2);
+    suggest(move);
+    arrow(square);
+    say(
+      "Try the " +
+        pieceName[game.get(square).type] +
+        " on " +
+        square +
+        ". Where would you put it?",
+    );
+  }
+  const hintLabel =
+    hint.length === 2
+      ? "Show move"
+      : hint
+        ? "Hide hint"
+        : thinking
+          ? "Thinking…"
+          : "Get a hint";
   function hintMe() {
+    if (hint.length === 2) {
+      arrow(suggestion);
+      say(explanation(game, suggestion));
+      return;
+    }
+    if (hint) {
+      clear();
+      return;
+    }
     if (task) {
-      arrow(task.line[cursor]);
-      say(explanation(game, task.line[cursor]));
+      pieceHint(task.line[cursor]);
       if (puzzle) {
         fail(true);
         review([...new Set([...missed, task.id])]);
@@ -563,28 +601,21 @@ function App() {
     return (
       <div className="player">
         <div className={"avatar " + (me ? "me" : "")}>
-          {me ? (
-            <Smile />
-          ) : engine === "Maia" && play ? (
-            <BrainCircuit />
-          ) : play ? (
-            <Cpu />
-          ) : (
-            <ChessKnight />
-          )}
+          {me ? <Smile /> : play ? <Opponent elo={elo} /> : <ChessKnight />}
         </div>
-        <b>
-          {play
-            ? me
-              ? "You"
-              : fallback
-                ? "Stockfish"
-                : engine === "Maia"
-                  ? "Maia 3"
-                  : "Stockfish 19"
-            : sides[c]}
+        <b className="playerName">
+          {play ? (me ? "You" : catName(elo)) : sides[c]}
         </b>
         {play && !me && <span className="badge">{elo}</span>}
+        {play && !me && (
+          <small className="engineNote">
+            {fallback
+              ? "Stockfish fallback"
+              : engine === "Maia"
+                ? "Maia 3"
+                : "Stockfish 19"}
+          </small>
+        )}
         {active && !outcome && turn === c && <i className="dot" />}
         <div className={"clock " + (active && turn === c ? "running" : "")}>
           {time && play ? (
@@ -695,6 +726,7 @@ function App() {
           ) : (
             !outcome && (
               <button
+                aria-label="Undo"
                 disabled={
                   !cursor ||
                   !!(play && (time || (side === "b" && cursor === 1)))
@@ -728,15 +760,16 @@ function App() {
             disabled={thinking || (active && !enabled)}
             onClick={hintMe}
           >
-            <Lightbulb />
-            {coach ? "Analyze position" : "Get a hint"}
+            {hint.length === 2 ? <Eye /> : hint ? <EyeOff /> : <Lightbulb />}
+            {coach && !hint ? "Analyze position" : hintLabel}
           </button>
         )}
-        {analysis.map((a, i) => (
-          <div className="variation" key={i}>
-            <b>{a.score}</b> {line(game.fen(), a.moves.slice(0, 5))}
-          </div>
-        ))}
+        {hint.length > 2 &&
+          analysis.map((a, i) => (
+            <div className="variation" key={i}>
+              <b>{a.score}</b> {line(game.fen(), a.moves.slice(0, 5))}
+            </div>
+          ))}
         {play && (
           <button
             className="secondary"
@@ -760,6 +793,7 @@ function App() {
               window.scrollTo(0, 0);
             }}
           >
+            <ChartNoAxesCombined />
             Review game
           </button>
         )}
@@ -829,11 +863,14 @@ function App() {
             {Object.entries(nav).map(([name, I]) => (
               <button
                 key={name}
+                aria-label={name}
+                title={name}
+                aria-current={tab === name ? "page" : undefined}
                 className={tab === name ? "current" : ""}
                 onClick={() => navigate(name)}
               >
                 <I />
-                {name}
+                <span>{name}</span>
               </button>
             ))}
           </nav>
@@ -876,6 +913,7 @@ function App() {
         <Review
           key={report.id + "-" + report.moves.length}
           inert={!!modal || menu}
+          setName={setName}
           data={report}
           book={book}
           coords={coords}
@@ -904,7 +942,7 @@ function App() {
               <Board
                 key={tab + base + String(flip)}
                 moves={visible}
-                {...{ game, flip, move, hint, enabled, coords }}
+                {...{ game, flip, move, hint, enabled, coords, setName }}
               />
             </div>
             {player(flip ? "b" : "w")}
@@ -923,11 +961,12 @@ function App() {
                     </Icon>
                   </div>
                   <div>
-                    <label>Opponent</label>
+                    <label>Playing style</label>
                     <div className="seg">
                       {["Maia", "Stockfish"].map((n, i) => (
                         <button
                           key={n}
+                          aria-pressed={engine === n}
                           className={engine === n ? "picked" : ""}
                           onClick={() => setEngine(n)}
                         >
@@ -937,7 +976,16 @@ function App() {
                       ))}
                     </div>
                   </div>
-                  <Rating value={elo} onChange={setElo} />
+                  <div className="opponentSetup">
+                    <div className="matchName">
+                      <Opponent elo={elo} />
+                      <div>
+                        <small>Opponent</small>
+                        <b>{catName(elo)}</b>
+                      </div>
+                    </div>
+                    <Rating value={elo} onChange={setElo} />
+                  </div>
                   <div>
                     <label>Play as</label>
                     <div className="choices">
@@ -948,6 +996,8 @@ function App() {
                       ].map(([c, l]) => (
                         <button
                           key={c}
+                          aria-label={l}
+                          aria-pressed={color === c}
                           className={color === c ? "picked" : ""}
                           onClick={() => {
                             setColor(c);
@@ -958,7 +1008,7 @@ function App() {
                           {c === "random" ? (
                             <Shuffle />
                           ) : (
-                            <img src={"/pieces/" + c + "K.svg"} />
+                            <img src={"/" + setName + "/" + c + "K.svg"} />
                           )}
                           {l}
                         </button>
@@ -980,7 +1030,7 @@ function App() {
                       ))}
                     </Select>
                   </div>
-                  <button className="primary" onClick={begin}>
+                  <button className="primary start" onClick={begin}>
                     <Play fill="currentColor" />
                     Start game
                   </button>
@@ -1046,7 +1096,7 @@ function App() {
                           onClick={hintMe}
                         >
                           <Lightbulb />
-                          Hint
+                          {hint ? hintLabel : "Hint"}
                         </button>
                       )}
                       <button className="primary" onClick={() => nextPuzzle()}>
@@ -1093,7 +1143,7 @@ function App() {
                       className="secondary"
                     >
                       <Lightbulb />
-                      Hint
+                      {hint ? hintLabel : "Hint"}
                     </button>
                   )}
                 </>
@@ -1136,7 +1186,14 @@ function App() {
                 }
               />
               <div>
-                <b>Saher</b> <small>Coach</small>
+                <b>Saher</b>{" "}
+                <small>
+                  {hint.length === 2
+                    ? "Piece hint"
+                    : hint
+                      ? "Suggested move"
+                      : "Coach"}
+                </small>
                 <p aria-live="polite">
                   {task?.note && !msg && !solved
                     ? "Follow the lesson on the board. I can show you the next move."
@@ -1291,7 +1348,7 @@ function App() {
                     }}
                   >
                     <span>
-                      {g.tab} · {g.engine} {g.elo}
+                      {g.tab} · {g.opponent || catName(g.elo)} · {g.elo}
                       <br />
                       <small>
                         {new Date(g.id).toLocaleString()} ·{" "}
@@ -1316,6 +1373,16 @@ function App() {
                     {["Sage", "Slate", "Walnut"].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
+                  </Select>
+                </label>
+                <label>
+                  Pieces
+                  <Select
+                    value={setName}
+                    onChange={(e) => choosePieces(e.target.value)}
+                  >
+                    <option value="polar">Polar</option>
+                    <option value="pieces">Classic</option>
                   </Select>
                 </label>
                 <label>

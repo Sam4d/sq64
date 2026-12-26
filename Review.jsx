@@ -22,6 +22,7 @@ import { Evaluation, Graph, scoreText } from "./Evaluation";
 import { comment } from "./dialogue";
 import Board from "./Board";
 import { useGrades, grades, stats, timeline } from "./analysis";
+import { catName } from "./Opponent";
 import Saher from "./Saher";
 import { cacheReview } from "./archive";
 export function Trends({ games }) {
@@ -80,7 +81,7 @@ export function Badge({ label }) {
     </span>
   );
 }
-export default function Review({ data, book, coords, close, inert }) {
+export default function Review({ data, book, coords, close, inert, setName }) {
   const history = useMemo(() => timeline(data.base, data.moves), [data]);
   const [summary, showStats] = useState(false);
   const [index, pick] = useState(0),
@@ -129,7 +130,7 @@ export default function Review({ data, book, coords, close, inert }) {
   function download() {
     const board = new Chess(data.base);
     if (data.stored) {
-      const rival = data.engine + " " + data.elo;
+      const rival = (data.opponent || catName(data.elo)) + " " + data.elo;
       board.header(
         "White",
         data.side === "w" ? "You" : rival,
@@ -215,7 +216,12 @@ export default function Review({ data, book, coords, close, inert }) {
             }
             enabled={retry && !!ready}
             move={attempt}
-            hint={retry && reveal ? r.best : null}
+            setName={setName}
+            hint={
+              retry && ready && reveal
+                ? r.best.slice(0, reveal === 1 ? 2 : 5)
+                : null
+            }
           />
         </div>
         <div className="player scrub">
@@ -277,7 +283,9 @@ export default function Review({ data, book, coords, close, inert }) {
             <b>{ready ? scoreText(chart[index].score) : "…"}</b>
           </div>
           <small>
-            {opening?.[1] || data.engine + " · " + data.elo} · {r?.phase}
+            {opening?.[1] ||
+              (data.opponent || catName(data.elo)) + " · " + data.elo}{" "}
+            · {r?.phase}
           </small>
           {ready && (
             <>
@@ -302,7 +310,11 @@ export default function Review({ data, book, coords, close, inert }) {
                   {retry ? "Show line" : "Best · " + r.bestSan}
                 </button>
                 {retry ? (
-                  <button onClick={() => showHint(!reveal)}>Hint</button>
+                  <button
+                    onClick={() => showHint(reveal === 1 ? 2 : reveal ? 0 : 1)}
+                  >
+                    {reveal === 1 ? "Show move" : reveal ? "Hide hint" : "Hint"}
+                  </button>
                 ) : (
                   <button
                     onClick={() => jump(key.find((i) => i > index) ?? key[0])}
