@@ -2278,3 +2278,55 @@ input[type="range"]:active::-webkit-slider-thumb {
     padding: 9px 12px;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .cat {
+    animation:
+      appear 0.24s ease,
+      peeking 5.8s ease-in-out infinite;
+  }
+  .cat.smug {
+    animation:
+      winBounce 0.55s ease,
+      peeking 4.8s ease infinite;
+  }
+  .cat.stunned,
+  .cat.devastated {
+    animation:
+      headShake 0.6s ease,
+      peeking 6s ease infinite;
+  }
+  @keyframes peeking {
+    0%,
+    64%,
+    100% {
+      transform: none;
+    }
+    70% {
+      transform: translateY(-3px) rotate(-4deg);
+    }
+    75% {
+      transform: translateY(-2px) rotate(3deg);
+    }
+    81% {
+      transform: none;
+    }
+  }
+  @keyframes winBounce {
+    40% {
+      transform: translateY(-6px) rotate(7deg);
+    }
+    65% {
+      transform: rotate(-4deg);
+    }
+  }
+  @keyframes headShake {
+    20%,
+    65% {
+      transform: rotate(-6deg);
+    }
+    40%,
+    80% {
+      transform: rotate(5deg);
+    }
+  }
+}

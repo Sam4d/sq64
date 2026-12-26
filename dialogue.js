@@ -71,3 +71,72 @@ export const finalWords = {
   Defeat: "I’ve got nine lives. Your king had one. Let’s find where it went.",
   Draw: "Half a point each. I still refuse to share my chair.",
 };
+export const clues = {
+  r: [
+    "See what you can do with your rook!",
+    "That rook has been paying rent. Put it to work.",
+  ],
+  n: [
+    "The knight on {s} has places to be.",
+    "Try the knight on {s}. The horse has a plan.",
+  ],
+  b: [
+    "Follow your bishop’s diagonal. I smell trouble.",
+    "Your bishop sees something. Squint with me.",
+  ],
+  p: ["Give that little pawn a chance.", "Try a pawn. Tiny legs, big plans."],
+  q: [
+    "Your queen wants the spotlight. Obviously.",
+    "Time for your queen to make an entrance.",
+  ],
+  k: [
+    "Try moving your king. Yes, he can walk.",
+    "Your king has a job today. Shocking.",
+  ],
+};
+export function clue(piece, square) {
+  const pool = clues[piece];
+  return pool[Math.floor(Math.random() * pool.length)].replace("{s}", square);
+}
+export const oops = [
+  "Cute idea. The board has filed an objection.",
+  "Plot twist. That wasn’t it.",
+  "I’m putting that move back where I found it.",
+  "My whiskers vote for a second try.",
+  "A very creative way to keep this puzzle going.",
+];
+export const cheers = [
+  "You found it. There goes my perfectly good lecture.",
+  "Clean. I’ll pretend I taught you that.",
+  "I had a whole speech ready. Show-off.",
+  "You earned a slow blink. That’s high praise.",
+  "Fine, you get the good chair today.",
+];
+lines.Best.push(
+  "I’ll put the red pen away. Briefly.",
+  "Even my evil twin likes that one.",
+);
+lines.Great.push(
+  "The only door out, and you found the handle.",
+  "Nice catch. Was that instinct or did you borrow my glasses?",
+);
+lines.Mistake.push(
+  "We’re getting generous. Check what they can take.",
+  "Let’s put a tiny fence around that square.",
+);
+lines.Blunder.push(
+  "That’s a gift. Did they at least send a thank-you note?",
+  "I leave you alone for one move…",
+);
+lines.Good.push(
+  "No drama. Almost suspicious.",
+  "A tidy move. My desk could learn from you.",
+);
+lines.Excellent.push(
+  "One paw away from perfect.",
+  "I’d play that. Don’t let it go to your head.",
+);
+lines.Book.push(
+  "Still on the map. Who gave you directions?",
+  "The opening books approve. I sat on them to check.",
+);

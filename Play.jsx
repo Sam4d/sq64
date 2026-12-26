@@ -1,0 +1,262 @@
+import React from "react";
+import {
+  Settings2,
+  BrainCircuit,
+  Cpu,
+  ChevronDown,
+  Shuffle,
+  Clock3,
+  Play,
+} from "lucide-react";
+import { Opponent, catName } from "./Opponent";
+import { Icon, Select, Rating } from "./Settings";
+export function PlaySetup({
+  coached,
+  show,
+  engine,
+  setEngine,
+  elo,
+  setElo,
+  color,
+  setColor,
+  setFlip,
+  setSide,
+  setName,
+  time,
+  setTime,
+  inc,
+  setInc,
+  begin,
+  reset,
+  studyMode,
+  loading,
+}) {
+  return (
+    <>
+      <div className="row">
+        <h1>{coached ? "Play with Saher" : "New game"}</h1>
+        <Icon title="Game settings" onClick={() => show("Settings")}>
+          <Settings2 />
+        </Icon>
+      </div>
+      <div>
+        <label>Playing style</label>
+        <div className="seg">
+          {["Maia", "Stockfish"].map((n, i) => (
+            <button
+              key={n}
+              aria-pressed={engine === n}
+              className={engine === n ? "picked" : ""}
+              onClick={() => setEngine(n)}
+            >
+              {i ? <Cpu /> : <BrainCircuit />}
+              {i ? "Stockfish" : "Human-like"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="opponentSetup">
+        <button
+          className="matchName"
+          aria-label="Choose cat"
+          onClick={() => show("Choose opponent")}
+        >
+          <Opponent elo={elo} />
+          <div>
+            <small>
+              Opponent <ChevronDown />
+            </small>
+            <b>{catName(elo)}</b>
+          </div>
+        </button>
+        <Rating value={elo} onChange={setElo} />
+      </div>
+      <div>
+        <label>Play as</label>
+        <div className="choices">
+          {[
+            ["w", "White"],
+            ["random", "Random"],
+            ["b", "Black"],
+          ].map(([c, l]) => (
+            <button
+              key={c}
+              aria-label={l}
+              aria-pressed={color === c}
+              className={color === c ? "picked" : ""}
+              onClick={() => {
+                setColor(c);
+                setFlip(c === "b");
+                setSide(c === "b" ? "b" : "w");
+              }}
+            >
+              {c === "random" ? (
+                <Shuffle />
+              ) : (
+                <img src={"/" + setName + "/" + c + "K.svg"} />
+              )}
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="time">
+        <label>Time control</label>
+        <Clock3 />
+        <Select
+          aria-label="Time control"
+          value={time + "+" + inc}
+          onChange={(e) => {
+            const [minutes, bonus] = e.target.value.split("+").map(Number);
+            setTime(minutes);
+            setInc(bonus);
+          }}
+        >
+          {[
+            "0+0",
+            "1+0",
+            "1+1",
+            "2+1",
+            "3+0",
+            "3+2",
+            "5+0",
+            "5+3",
+            "10+0",
+            "10+5",
+            "15+0",
+            "15+10",
+            "30+0",
+          ].map((v) => (
+            <option key={v} value={v}>
+              {v === "0+0"
+                ? "Unlimited"
+                : v.endsWith("+0")
+                  ? parseInt(v) + " minutes"
+                  : v + " sec inc"}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <button className="primary start" onClick={begin}>
+        <Play fill="currentColor" />
+        Start game{" "}
+        {engine === "Maia" && typeof loading === "number" && (
+          <small>Maia {loading === 100 ? "starting…" : loading + "%"}</small>
+        )}
+      </button>
+      {coached && (
+        <button
+          onClick={() => {
+            reset();
+            studyMode(true);
+          }}
+        >
+          Analysis board · PGN / FEN
+        </button>
+      )}
+    </>
+  );
+}
+
+import { useEffect as effect } from "react";
+import { timeLeft } from "./rules";
+import { playStock, human } from "./engine";
+export function useTurns({
+  active,
+  time,
+  end,
+  over,
+  bank,
+  turn,
+  stamp,
+  clock,
+  expire,
+  game,
+  premove,
+  side,
+  outcome,
+  pre,
+  commit,
+  say,
+  task,
+  auto,
+  solved,
+  done,
+  complete,
+  cursor,
+  past,
+  finish,
+  depth,
+  elo,
+  engine,
+  warn,
+}) {
+  effect(() => {
+    if (!active || !time || end || over) return;
+    function tick() {
+      const rest = timeLeft(bank.current[turn], stamp.current);
+      clock({ ...bank.current, [turn]: rest });
+      if (rest <= 0) expire();
+    }
+    tick();
+    const timer = setInterval(tick, 150);
+    return () => clearInterval(timer);
+  }, [active, time, turn, end, over, game]);
+  effect(() => {
+    if (!premove || turn !== side || !active || outcome) return;
+    pre("");
+    if (game.moves({ verbose: true }).some((m) => m.lan === premove))
+      commit(premove);
+    else say("That premove is no longer legal. Your turn.");
+  }, [game, premove]);
+  effect(() => {
+    if (task?.drill) {
+      if (auto && !outcome)
+        return playStock(game, 14, 2400, (m) => {
+          if (m) commit(m);
+          else say("Engine unavailable. Restart the drill.");
+        });
+      if (solved && !done.includes(task.name)) complete([...done, task.name]);
+      return;
+    }
+    if (auto) {
+      const id = setTimeout(() => commit(task.line[cursor]), 460);
+      return () => clearTimeout(id);
+    }
+    if (!active || outcome || past || turn === side) return;
+    let cancelled = false,
+      stop,
+      timer;
+    const due = Date.now() + 210 + Math.random() * 100;
+    const deliver = (m) => {
+      if (!cancelled)
+        timer = setTimeout(
+          () => {
+            if (m) commit(m);
+            else finish("Engine unavailable");
+          },
+          Math.max(0, due - Date.now()),
+        );
+    };
+    function stock() {
+      stop = playStock(game, depth, elo, deliver);
+    }
+    if (engine === "Maia")
+      human(game, elo, elo).then((m) => {
+        if (cancelled) return;
+        if (m) {
+          warn(false);
+          deliver(m);
+        } else {
+          warn(true);
+          stock();
+        }
+      });
+    else stock();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [game, active, outcome, auto]);
+}

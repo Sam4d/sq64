@@ -1,0 +1,288 @@
+.square.wrong {
+  background: #d34d43 !important;
+}
+.square.queued {
+  background: #b46552 !important;
+}
+.gameRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gameRow button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: space-between;
+}
+.gameRow button:last-child {
+  min-width: 38px;
+  color: var(--muted);
+}
+.gameRow span {
+  overflow-wrap: anywhere;
+}
+details {
+  background: var(--surface);
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details form {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+details input,
+.find input {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+main.library {
+  display: block;
+  overflow: auto;
+  padding: 0 22px 32px;
+}
+.shelf {
+  max-width: 990px;
+  margin: auto;
+  padding-top: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.shelf h1 {
+  font-size: 34px;
+  letter-spacing: -1.3px;
+}
+.shelf h2 {
+  margin: 8px 0 12px;
+}
+.shelf .row > b {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shelf button.daily {
+  background: var(--selected);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  justify-content: start;
+  padding: 18px;
+  gap: 14px;
+  border-radius: 15px;
+}
+.daily > svg:first-child {
+  width: 30px;
+  height: 30px;
+}
+.shelf span {
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  flex: 1;
+}
+.shelf small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.filters {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.filters button {
+  border-radius: 25px;
+  flex: none;
+  padding: 0 16px;
+  min-height: 40px;
+}
+.filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.shelf .find {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: flex-start;
+  background: var(--raised);
+  padding: 0 14px;
+  border-radius: 10px;
+}
+.find input {
+  border: none;
+  flex: 1;
+}
+.tilegrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 10px;
+}
+.tilegrid button {
+  background: var(--surface);
+  padding: 14px;
+  gap: 13px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  min-height: 82px;
+  overflow-wrap: anywhere;
+}
+.tilegrid button:hover {
+  background: var(--raised);
+  border-color: var(--accent);
+}
+.tilegrid button > svg {
+  color: var(--muted);
+  width: 16px;
+}
+.tilegrid i {
+  height: 44px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #ffcb7c;
+  color: #542c04;
+}
+.tilegrid i svg {
+  height: 24px;
+  width: 24px;
+}
+.tilegrid .shade1 {
+  background: #a8befe;
+  color: #1e3276;
+}
+.tilegrid .shade2 {
+  background: #ffa699;
+  color: #791727;
+}
+.tilegrid .shade3 {
+  background: #90ddcd;
+  color: #064e44;
+}
+.tilegrid .shade4 {
+  background: #d7b7ff;
+  color: #532883;
+}
+.shelf details {
+  margin-top: 10px;
+}
+.report {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.report > div {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0;
+}
+.practiceBtns button {
+  padding: 0 10px;
+  flex: 1;
+  min-height: 44px;
+}
+.puzzleLevel {
+  font-size: 14px;
+}
+.puzzleLevel span {
+  color: var(--accent);
+  font-weight: 650;
+}
+.start small {
+  color: inherit;
+  font-size: 11px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  main.library {
+    padding: 0 14px 20px;
+  }
+  .shelf {
+    padding-top: 12px;
+    gap: 12px;
+  }
+  .shelf h1 {
+    font-size: 27px;
+  }
+  .shelf h2 {
+    font-size: 19px;
+  }
+  .tilegrid {
+    gap: 7px;
+  }
+  .tilegrid button {
+    padding: 10px 12px;
+    min-height: 68px;
+  }
+  .shelf button.daily {
+    padding: 13px;
+  }
+  .training .panel {
+    padding: 12px;
+    gap: 10px;
+  }
+  .training .saher {
+    padding: 10px;
+    min-height: 76px;
+  }
+  .training .cat {
+    width: 52px;
+    height: 52px;
+  }
+  .training .panel h2 {
+    font-size: 17px;
+  }
+  .practiceBtns button {
+    font-size: 13px;
+  }
+}
+.quickLinks {
+  display: flex;
+  gap: 7px;
+}
+.quickLinks button {
+  min-height: 43px;
+  flex: 1;
+  gap: 6px;
+  padding: 0 5px;
+  border-radius: 11px;
+}
+.quickLinks svg {
+  color: var(--accent);
+}
+.quickLinks button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+}
+@media (max-width: 420px) {
+  .quickLinks button {
+    font-size: 13px;
+  }
+  .quickLinks svg {
+    width: 16px;
+  }
+  .training .clock {
+    font-size: 13px;
+  }
+}
+@media (max-width: 350px) {
+  .quickLinks svg {
+    display: none;
+  }
+  .practiceBtns button svg {
+    display: none;
+  }
+}

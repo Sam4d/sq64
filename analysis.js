@@ -39,7 +39,7 @@ export function grade(m, before, after, opening, i) {
   const missed = before.cp > 180 && -after.cp < 55 && loss > 0.12;
   const label = m.san.endsWith("#")
     ? "Best"
-    : opening
+    : opening && loss <= 0.035
       ? "Book"
       : before.forced
         ? "Forced"
@@ -65,22 +65,23 @@ export function grade(m, before, after, opening, i) {
   const bestSan = board.move(best).san;
   const response = after.pv[0] && new Chess(m.after).move(after.pv[0]);
   const reply = response?.san;
-  let note = opening
-    ? "This follows " + opening[1] + "."
-    : m.san.endsWith("#")
-      ? "Checkmate. The king has no escape."
-      : label === "Brilliant"
-        ? "A lower-value piece can take, but the position stays sound."
-        : label === "Great"
-          ? "A precise choice. The next candidate was over a pawn worse."
-          : label === "Forced"
-            ? "This was the only legal move."
-            : top
-              ? "Stockfish’s first choice."
-              : loss > 0.075
-                ? "Consider " + bestSan + " instead."
-                : "Close to the top choice, " + bestSan + ".";
-  if (reply && !opening) {
+  let note =
+    label === "Book"
+      ? "This follows " + opening[1] + "."
+      : m.san.endsWith("#")
+        ? "Checkmate. The king has no escape."
+        : label === "Brilliant"
+          ? "A lower-value piece can take, but the position stays sound."
+          : label === "Great"
+            ? "A precise choice. The next candidate was over a pawn worse."
+            : label === "Forced"
+              ? "This was the only legal move."
+              : top
+                ? "Stockfish’s first choice."
+                : loss > 0.075
+                  ? "Consider " + bestSan + " instead."
+                  : "Close to the top choice, " + bestSan + ".";
+  if (reply && label !== "Book") {
     const target = {
       p: "pawn",
       n: "knight",
@@ -100,6 +101,8 @@ export function grade(m, before, after, opening, i) {
             : " is the strongest reply I found.");
   }
   return {
+    baseline: before.cp,
+    reply: response?.lan,
     lan: m.lan,
     color: m.color,
     label,
@@ -127,6 +130,7 @@ export function timeline(base, moves, prev = []) {
 }
 // Reuse adjacent evaluations, including when an opponent replies during grading.
 export function useGrades(history, book, enabled, depth = 11, saved) {
+  if (saved?.some((r) => r.baseline == null)) saved = undefined;
   const [rows, setRows] = useState(saved || []);
   const cache = useRef(new Map());
   const computed = useRef(new WeakMap());

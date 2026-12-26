@@ -60,3 +60,25 @@ assert(
     .moves({ verbose: true })
     .some((m) => m.lan === novicePick(new Chess(), () => 0.5)),
 );
+import {
+  timeout,
+  nextClock,
+  timeLeft,
+  scheduleAttempt,
+  reviewQueue,
+} from "./rules.js";
+assert.equal(nextClock(30, 1000, 3, 2500), 31.5);
+assert.equal(nextClock(1, 1000, 3, 2000), 0);
+assert.equal(timeLeft(0.5, 1000, 2000), 0);
+assert.equal(timeout(new Chess("k7/8/8/8/8/8/R7/3K4 w - - 0 1"), "w"), "Draw");
+assert.equal(
+  timeout(new Chess("k7/8/8/8/8/8/R7/3K4 b - - 0 1"), "b"),
+  "White wins on time",
+);
+assert.equal(timeout(new Chess("k7/8/8/8/8/8/N7/3K4 b - - 0 1"), "b"), "Draw");
+assert.equal(assess(0, 600, "d2d4", ["A00", "Named"]).label, "Blunder");
+assert.equal(puzzleUpdate(1200, 1200, false), 1185);
+const missed = scheduleAttempt(null, false, 0);
+assert.deepEqual(reviewQueue(["a", "b"], { a: missed }, 500), ["b"]);
+assert.deepEqual(reviewQueue(["a"], { a: missed }, 86400000), ["a"]);
+assert.equal(scheduleAttempt(missed, true, 0).due, 3 * 86400000);

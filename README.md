@@ -1,10 +1,10 @@
 # sq64
 
-Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `npm run dev` with Node 26. Use `npm run build` for a static Vite deployment. No API keys are required.
+Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `npm run dev` with Node 26. Use `npm run build` to build the Vite app and its offline worker. Username imports use the Vercel function in api/games.js. No API keys are required.
 
-- Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Stockfish covers a turn if Maia fails or needs over 950 ms. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
+- Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Maia has a separate startup budget of 90 seconds and a four-second inference timeout. If loading or prediction fails, Saher identifies the Stockfish fallback. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
 - The 200–2800 slider controls a target. Stockfish uses UCI_Elo from 1320 upward. Below that floor the engine mixes in beginner moves favoring captures and checks. Maia samples moves at the selected strength independently of puzzle progress. These targets are approximate. Local puzzle scores use the Elo expected score against the puzzle rating with K = 30.
-- Coach supports PGN replay, FEN positions, opening search, best moves and principal variations scored from the side to move. Saher uses rules for move explanations. Courses include 16 guided exercises. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
+- Coach supports PGN replay, FEN positions, opening search, best moves and principal variations scored from the side to move. Saher uses rules for move explanations. Courses include 24 guided exercises with move-specific feedback. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
 - Progress and settings live in local storage on one browser. There is no account service or cross-device sync.
 
 ## Verification
@@ -23,13 +23,13 @@ Run `npm test` to replay the bundled lines. Run `npx playwright install chromium
 
 Coach has the same opponent controls as Play. Choose Analysis board for two-sided play and imports. The history button opens games saved on this browser in IndexedDB. Both modes grade moves in the background. Opening a partially graded game finishes its quick review. Review also offers a longer search, retry, best continuations and annotated PGN export. Games played before saving was introduced can be reviewed by importing a PGN.
 
-Stockfish evaluations are converted to a win probability proxy using a logistic curve with a 275 centipawn scale. Accuracy is the mean of 100 exp(−3.6 × probability loss) over scored moves. Book and forced moves are excluded. Performance estimates use observed legal move likelihoods under five Maia rating hypotheses from 400 through 2600. The posterior mean is rounded to 50 and withheld below six decisions or with little separation between hypotheses. It has no competitive calibration. The opening covers the first ten move pairs and recognized lines. Endgames start at 20 or fewer points of combined non-pawn material. Brilliant flags a top move offering material to a lower-value piece while retaining an equal or better evaluation. Great flags a large gap to the second candidate. Short searches can misclassify sacrifices, misses and turning points.
+Stockfish evaluations are converted to a win probability proxy using a logistic curve with a 275 centipawn scale. Accuracy is the mean of 100 exp(−3.6 × probability loss) over scored moves. Named opening moves qualify for Book only with at most 3.5 percentage points of estimated loss. Book and forced moves are excluded. Retry checks alternative moves within 35 centipawns of the original search. Performance estimates use observed legal move likelihoods under five Maia rating hypotheses from 400 through 2600. The posterior mean is rounded to 50 and withheld below six decisions or with little separation between hypotheses. It has no competitive calibration. The opening covers the first ten move pairs and recognized lines. Endgames start at 20 or fewer points of combined non-pawn material. Brilliant flags a top move offering material to a lower-value piece while retaining an equal or better evaluation. Great flags a large gap to the second candidate. Short searches can misclassify sacrifices, misses and turning points.
 
 Use `URL=http://localhost:4173 node review-test.js` after starting Vite preview for a mobile browser check of dark mode, Coach, review and saved games.
 
 ## Interface and result checks
 
-New browsers default to dark mode and the Olive board and flat pieces. Saved preferences override these defaults. The evaluation bar shows Stockfish’s score from White’s perspective and follows the board orientation. A pending score displays an ellipsis. Use Settings to hide the bar during training games. The review graph and bar use a logistic display scale. Performance scrolls inside the review area.
+New browsers default to dark mode and the Olive board and flat pieces. Saved preferences override these defaults. The evaluation bar shows Stockfish’s score from White’s perspective and follows the board orientation. A pending score displays an ellipsis. Play and Coach games hide the bar by default. Enable it in Settings. The review graph and bar use a logistic display scale. Performance scrolls inside the review area.
 
 Move, capture, castling, check and result effects are original synthesized impacts. Saher uses original anime reaction portraits, expression changes and a library of move-specific quips. Reduced-motion preferences disable the animations.
 
@@ -45,3 +45,14 @@ Choose **Plan** to tap red squares or drag arrows on the board. Repeat the gestu
 Run `node flat-pieces.js` to rebuild the default two-color SVGs from the supplied board reference. Polar is an original frost-blue piece set. Rebuild its SVGs with `node make-pieces.js`. The earlier Cburnett set remains under Settings → Pieces → Classic. Saher’s expression sheet was generated for sq64. Audio impacts are synthesized in the browser.
 
 Run `URL=http://localhost:4173 node planning-test.js` and `URL=http://localhost:4173 node performance-test.js` against the preview. For a stochastic tactical comparison on 30 fixed puzzles use `URL=http://localhost:5173 node strength-test.js` against a running Vite development server.
+
+
+## Learning and offline use
+
+- In Puzzles, choose My mistakes to replay positions from graded moves with a loss above 7.5 percentage points. These exercises are unrated. Ordinary puzzles display their own rating, and asking for a hint or making a wrong move counts as one failed attempt. Missed puzzles return after 1 day, then 3, 7 and 21 days with successful reviews. Retry missed puzzles rotates the queue.
+- Courses includes a daily goal of three distinct puzzles, an opening repertoire with custom lines in SAN, four playable endgames, and a weakness report based on graded games. The report uses board patterns and clock thresholds as practice cues. Clock data starts with games played in this version.
+- Games supports up to five recent public games from [Lichess](https://lichess-org.github.io/api/) or the latest available monthly [Chess.com archive](https://www.chess.com/news/view/published-data-api), filtering out variants. Review a game to grade its moves. JSON export covers saved games, settings and progress. There is no automatic sync or JSON restore.
+- Share tabs with #play, #coach, #puzzles, #courses or #games. Refresh an active game on the same tab to resume. Timed games continue counting while the page is closed. Set one premove during the opponent’s turn and tap a square to cancel.
+- After the first full online load, the service worker caches the app, puzzles, pieces, portraits and both engines. Allow roughly 31 MB of storage. Installation uses the browser’s Install or Add to Home Screen command. Public game imports require connectivity.
+
+Run learning-test.js, mistakes-test.js, premove-test.js and game-tools-test.js with Node and URL set to the production preview. The username test also needs internet access. It runs the function locally for localhost previews.

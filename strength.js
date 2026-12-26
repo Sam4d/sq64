@@ -1,11 +1,11 @@
 // UCI_Elo in the bundled Stockfish starts at 1320. Below this, mix
 // the minimum setting with shallow, capture-biased beginner choices.
 export function stockSettings(elo, limit = 14) {
-  const beginner = Math.max(0, (1320 - elo) / 1120);
+  const beginner = Math.min(1, Math.max(0, (1320 - elo) / 1120));
   return {
     native: Math.max(1320, Math.min(3190, Math.round(elo))),
     depth: Math.min(limit, Math.round(4 + (10 * (elo - 200)) / 2600)),
-    lapse: 0.65 * beginner ** 1.25,
+    lapse: 0.99 * beginner ** 0.78,
   };
 }
 export function novicePick(game, random = Math.random) {
@@ -22,7 +22,9 @@ export function novicePick(game, random = Math.random) {
 }
 export function puzzleUpdate(rating, level, correct) {
   const expected = 1 / (1 + 10 ** ((level - rating) / 400));
-  const delta = Math.round(30 * (Number(correct) - expected));
+  const delta = correct
+    ? Math.max(1, Math.round(30 * (1 - expected)))
+    : -Math.max(1, Math.round(30 * expected));
   return Math.min(2800, Math.max(200, rating + delta));
 }
 export function policy(logits, temperature = 1) {

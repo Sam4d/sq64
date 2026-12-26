@@ -66,6 +66,10 @@ function Board({
   coords,
   moves,
   badge,
+  waiting,
+  pre,
+  premove,
+  wrong,
   plan,
   setName = "flat",
 }) {
@@ -76,7 +80,21 @@ function Board({
   const stable = React.useCallback((m) => callback.current(m), []);
   return (
     <Surface
-      {...{ game, flip, hint, enabled, coords, moves, badge, setName, plan }}
+      {...{
+        game,
+        flip,
+        hint,
+        enabled,
+        coords,
+        moves,
+        badge,
+        waiting,
+        pre,
+        premove,
+        wrong,
+        setName,
+        plan,
+      }}
       move={stable}
     />
   );
@@ -90,6 +108,10 @@ const Surface = React.memo(function Surface({
   coords,
   moves,
   badge,
+  waiting,
+  pre,
+  premove,
+  wrong,
   setName,
   plan,
 }) {
@@ -147,10 +169,28 @@ const Surface = React.memo(function Surface({
     (_, i) => letters[i % 8] + (8 - (i >> 3)),
   );
   if (flip) squares.reverse();
-  const legal =
-    enabled && selected ? game.moves({ square: selected, verbose: true }) : [];
+  const legal = useMemo(() => {
+    if (!selected) return [];
+    if (!waiting)
+      return enabled ? game.moves({ square: selected, verbose: true }) : [];
+    const parts = game.fen().split(" ");
+    parts[1] = waiting;
+    parts[3] = "-";
+    const virtual = new Chess(parts.join(" "));
+    const options = virtual.moves({ square: selected, verbose: true });
+    if (game.get(selected)?.type === "p") {
+      const rank = +selected[1] + (waiting === "w" ? 1 : -1);
+      for (const dx of [-1, 1]) {
+        const f = letters[letters.indexOf(selected[0]) + dx];
+        if (f && !game.get(f + rank))
+          options.push({ to: f + rank, promotion: rank === 8 || rank === 1 });
+      }
+    }
+    return options;
+  }, [selected, waiting, game, enabled]);
   function play(to) {
     if (legal.some((m) => m.to === to && m.promotion)) promote([selected, to]);
+    else if (waiting) pre(selected + to);
     else move(selected + to);
     select(null);
   }
@@ -168,12 +208,13 @@ const Surface = React.memo(function Surface({
     }
     if (e && e.button !== 0) return;
     if (marks.length) mark([]);
-    if (!enabled) return;
+    if (waiting) pre("");
+    else if (!enabled) return;
     if (legal.some((m) => m.to === s)) {
       play(s);
       return;
     }
-    if (game.get(s)?.color !== game.turn()) {
+    if (game.get(s)?.color !== (waiting || game.turn())) {
       select(null);
       return;
     }
@@ -272,6 +313,11 @@ const Surface = React.memo(function Surface({
             }
             className={
               "square " +
+              (wrong === s
+                ? "wrong "
+                : waiting && premove?.includes(s)
+                  ? "queued "
+                  : "") +
               (marks.includes(s) ? "marked " : "") +
               ((i + (i >> 3)) % 2 ? "dark " : "") +
               ([last?.to, last?.from].includes(s) ? "recent " : "") +
@@ -340,7 +386,7 @@ const Surface = React.memo(function Surface({
             <button
               key={p}
               onClick={() => {
-                move(promo.join("") + p);
+                (waiting ? pre : move)(promo.join("") + p);
                 promote(null);
               }}
             >

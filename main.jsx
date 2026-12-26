@@ -20,22 +20,15 @@ import {
   Puzzle,
   GraduationCap,
   BookOpen,
-  Settings2,
   Settings,
   Volume2,
   VolumeX,
   FlipVertical2,
-  ChevronDown,
   Play,
-  BrainCircuit,
-  Cpu,
-  Clock3,
   Infinity as Unlimited,
-  Shuffle,
   ArrowRight,
   Lightbulb,
   Undo2,
-  Check,
   X,
   ChevronLeft,
   ChevronRight,
@@ -54,24 +47,43 @@ import { unlock, soundMove, soundResult } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
-import Review, { Badge, Trends } from "./Review";
+import Review, { Badge } from "./Review";
 import { timeline, useGrades } from "./analysis";
 import { archive } from "./archive";
 import { puzzleUpdate } from "./strength";
-import { playStock, fish, human, warmMaia, warmOpponent } from "./engine";
+import { fish, warmMaia, warmOpponent } from "./engine";
 import { courses } from "./courses";
 
+import {
+  read,
+  write,
+  restore,
+  nextClock,
+  timeout,
+  reviewQueue,
+  scheduleAttempt,
+  sides,
+  opposite,
+} from "./rules.js";
+import { clue, cheers, oops } from "./dialogue";
+import { trackMaia } from "./engine";
+import {
+  Catalog,
+  Lesson,
+  explainAlternative,
+  startLesson,
+} from "./CoursesPanel";
+import { PuzzlePanel, personalPuzzles, puzzlePicker } from "./Puzzles";
+import { SavedGames } from "./GameTools";
+
+import { PlaySetup, useTurns } from "./Play";
+import { Preferences, Icon, Rating } from "./Settings";
+import "./learning.css";
 function saved(name, value) {
-  let [v, set] = state(
-    () => JSON.parse(localStorage.getItem(name) ?? "null") ?? value,
-  );
-  effect(() => {
-    localStorage.setItem(name, JSON.stringify(v));
-  }, [v]);
+  const [v, set] = state(() => read(name, value));
+  effect(() => write(name, v), [v]);
   return [v, set];
 }
-const sides = { w: "White", b: "Black" },
-  opposite = (c) => (c === "w" ? "b" : "w");
 const nav = {
   Play: ChessKnight,
   Puzzles: Puzzle,
@@ -79,11 +91,6 @@ const nav = {
   Courses: BookOpen,
 };
 const initial = new Chess().fen();
-function position(fen, moves = []) {
-  let g = new Chess(fen);
-  moves.forEach((x) => g.move(x));
-  return g;
-}
 function line(fen, moves) {
   let g = new Chess(fen);
   return moves.map((x) => g.move(x).san).join(" ");
@@ -133,59 +140,28 @@ function explanation(g, m) {
     (why || "Look for your opponent’s best reply.")
   );
 }
-function Icon({ title, children, onClick }) {
+function route() {
   return (
-    <button className="icon" title={title} aria-label={title} onClick={onClick}>
-      {children}
-    </button>
+    Object.keys(nav).find(
+      (t) => t.toLowerCase() === location.hash.slice(1).toLowerCase(),
+    ) || "Play"
   );
 }
-function Select({ children, ...props }) {
-  return (
-    <div className="select">
-      <select {...props}>{children}</select>
-      <ChevronDown size={16} />
-    </div>
-  );
-}
-function Rating({ value, onChange, label = "Opponent rating" }) {
-  return (
-    <div>
-      <label>
-        {label}
-        <strong>
-          {value} <small>Elo</small>
-        </strong>
-      </label>
-      <input
-        aria-label={label}
-        type="range"
-        min="200"
-        max="2800"
-        step="50"
-        value={value}
-        style={{ "--percent": (value - 200) / 26 + "%" }}
-        onChange={(e) => onChange(+e.target.value)}
-      />
-      <div className="limits">
-        <span>200</span>
-        <span>2800</span>
-      </div>
-    </div>
-  );
-}
+const resume = restore(route());
+const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
-  const [tab, setTab] = state("Play"),
+  const [tab, setTab] = state(route),
     [modal, show] = state(""),
     [elo, setElo] = saved("elo", 1200),
     [rating, rate] = saved("rating", 1000),
     [engine, setEngine] = saved("engine", "Maia"),
-    [color, setColor] = state("w"),
-    [side, setSide] = state("w"),
-    [flip, setFlip] = state(false),
-    [time, setTime] = state(0),
-    [clocks, clock] = state({}),
-    [active, start] = state(false),
+    [color, setColor] = state(resume?.side ?? "w"),
+    [side, setSide] = state(resume?.side ?? "w"),
+    [flip, setFlip] = state(resume?.side === "b"),
+    [time, setTime] = state(resume?.time ?? 0),
+    [inc, setInc] = state(resume?.inc ?? 0),
+    [clocks, clock] = state(resume?.bank ?? {}),
+    [active, start] = state(!!resume),
     [end, finish] = state(""),
     [sound, mute] = saved("sound", true),
     [coords, setCoords] = saved("coords", true),
@@ -193,8 +169,8 @@ function App() {
     [lines, setLines] = saved("lines", 2),
     [palette, setPalette] = saved("boardPalette", "Olive");
   const [base, setBase] = state(initial),
-    [moves, record] = state([]),
-    [cursor, seek] = state(0),
+    [moves, record] = state(resume?.moves ?? []),
+    [cursor, seek] = state(resume?.moves.length ?? 0),
     [hint, arrow] = state(""),
     [suggestion, suggest] = state(""),
     [setName, choosePieces] = saved("pieceSet", "flat"),
@@ -214,13 +190,55 @@ function App() {
     [fen, input] = state("");
   const [night, dark] = saved("night", true);
   const [menu, expand] = state(false),
-    [meter, toggleMeter] = saved("meter", true);
+    [meter, toggleMeter] = saved("gameMeter", false);
   const [pendingTab, queueTab] = state("");
   const [study, studyMode] = state(false),
     [report, openReport] = state(null),
     [games, listGames] = state([]),
     [storageError, storageFail] = state(false);
-  const id = useRef(Date.now());
+  const id = useRef(resume?.id ?? Date.now()),
+    stamp = useRef(Date.now()),
+    bank = useRef(clocks),
+    timed = useRef(resume?.timed ?? []);
+  const [flagDraw, flag] = state(false),
+    [wrong, bounce] = state(null),
+    [premove, pre] = state(""),
+    [loading, progress] = state("idle");
+  const [schedule, scheduleSet] = saved("schedule", {}),
+    [daily, setDaily] = saved("daily", {}),
+    [repertoire, saveLines] = saved("repertoire", []);
+  const [session, dailyMode] = state(false),
+    [attempts, count] = state(0);
+  const today = Array.isArray(daily[dayKey()]) ? daily[dayKey()] : [];
+  const due = reviewQueue(
+    [
+      ...new Set([
+        ...missed,
+        ...Object.keys(schedule).filter(
+          (k) => schedule[k]?.streak > 0 && schedule[k]?.streak < 4,
+        ),
+      ]),
+    ],
+    schedule,
+  );
+  const personal = useMemo(
+    () => (tab === "Puzzles" ? personalPuzzles(games) : []),
+    [games, tab],
+  );
+  const candidates = useMemo(() => [...personal, ...pool], [personal, pool]);
+  effect(() => trackMaia(progress), []);
+  effect(() => {
+    if (tab === "Courses" || tab === "Puzzles")
+      archive()
+        .then(listGames)
+        .catch(() => storageFail(true));
+  }, [tab, report]);
+  effect(() => {
+    if (!wrong) return;
+    const timer = setTimeout(() => bounce(null), 470);
+    return () => clearTimeout(timer);
+  }, [wrong]);
+
   const coached = tab === "Coach" && !study;
   const play = tab === "Play" || coached,
     coach = tab === "Coach" && study,
@@ -257,7 +275,11 @@ function App() {
     past = cursor < moves.length,
     over = useMemo(() => game.isGameOver() || repetition, [game, repetition]),
     setup = play && !active;
-  const solved = task && cursor === task.line.length,
+  const solved =
+      task &&
+      (task.drill
+        ? game.isCheckmate() && turn !== side
+        : cursor === task.line.length),
     auto = task && !solved && cursor % 2 === 1;
   const outcome =
     end ||
@@ -268,7 +290,8 @@ function App() {
       : "");
   const enabled =
     !outcome &&
-    !past &&
+    (!past || coach) &&
+    !wrong &&
     (coach || (play && side === turn) || (task && !solved && !auto));
   effect(() => {
     if (active && !past && over && !end) finish(outcome);
@@ -277,13 +300,15 @@ function App() {
   const resultReason =
     end !== "Draw"
       ? end
-      : repetition
-        ? "Threefold repetition"
-        : game.isStalemate()
-          ? "Stalemate"
-          : game.isInsufficientMaterial()
-            ? "Insufficient material"
-            : "Fifty-move rule";
+      : flagDraw
+        ? "Time expired · Opponent has only a king"
+        : repetition
+          ? "Threefold repetition"
+          : game.isStalemate()
+            ? "Stalemate"
+            : game.isInsufficientMaterial()
+              ? "Insufficient material"
+              : "Fifty-move rule";
   const announced = useRef(null);
   effect(() => {
     if (!active || !resultName || announced.current === id.current) return;
@@ -313,6 +338,9 @@ function App() {
       moves,
       side,
       engine,
+      time,
+      inc,
+      timed: timed.current,
       opponent: catName(elo),
       elo,
       tab,
@@ -324,13 +352,83 @@ function App() {
   effect(() => {
     if (active && !past) archive(current()).catch(() => storageFail(true));
   }, [active, moves, outcome, grades]);
+  effect(() => {
+    if (active && !end && !over)
+      write("live", {
+        id: id.current,
+        tab,
+        side,
+        time,
+        inc,
+        elo,
+        engine,
+        moves,
+        bank: bank.current,
+        stamp: stamp.current,
+        timed: timed.current,
+      });
+    else if (active || read("live", {}).id === id.current) write("live", null);
+  }, [active, end, moves, over]);
+  effect(() => {
+    const onHash = () => {
+      if (location.hash === "#games") {
+        historyList();
+        return;
+      }
+      const name = route();
+      if (active && !outcome && name !== tab)
+        window.history.replaceState(null, "", "#" + tab.toLowerCase());
+      navigate(name);
+    };
+    const keys = (e) => {
+      if (
+        modal ||
+        menu ||
+        report ||
+        e.target.matches("input,select,textarea,[contenteditable]")
+      )
+        return;
+      if (e.key === "Escape") pre("");
+      if (training || (active && time && !outcome)) return;
+      const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if (d) {
+        e.preventDefault();
+        clear();
+        seek(Math.min(moves.length, Math.max(0, cursor + d)));
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("keydown", keys);
+    };
+  });
+  const previousModal = useRef("");
+  effect(() => {
+    if (location.hash === "#games") historyList();
+  }, []);
+  effect(() => {
+    if (
+      modal !== "Saved games" &&
+      location.hash === "#games" &&
+      previousModal.current === "Saved games"
+    )
+      window.history.replaceState(null, "", "#" + tab.toLowerCase());
+    previousModal.current = modal;
+  }, [modal]);
+
   async function historyList() {
     if (active && time && !outcome) {
+      if (location.hash === "#games")
+        window.history.replaceState(null, "", "#" + tab.toLowerCase());
       show("Clock running");
       return;
     }
     try {
       listGames((await archive()).reverse());
+      if (location.hash !== "#games")
+        window.history.pushState(null, "", "#games");
       show("Saved games");
     } catch {
       storageFail(true);
@@ -359,7 +457,8 @@ function App() {
   effect(() => {
     fetch("/book.json")
       .then((r) => r.json())
-      .then(library);
+      .then(library)
+      .catch(() => say("Opening library unavailable."));
   }, []);
   effect(() => {
     if (puzzle && !pool.length)
@@ -369,7 +468,10 @@ function App() {
         .catch(() => say("Could not load puzzles. Please reload."));
   }, [puzzle]);
   effect(() => {
-    if (puzzle && pool.length && !task) nextPuzzle();
+    if (puzzle && pool.length && !task)
+      nextPuzzle(
+        theme === "My mistakes" && !personal.length ? "All themes" : theme,
+      );
   }, [pool, puzzle, task]);
   effect(() => {
     const box = log.current,
@@ -400,11 +502,19 @@ function App() {
     fail(false);
     warn(false);
     clock({});
+    bank.current = {};
+    timed.current = [];
+    flag(false);
+    bounce(null);
+    pre("");
+    count(0);
     query("");
   }
   function navigate(name, confirmed = false) {
     expand(false);
     if (name === tab) {
+      if (tab === "Courses") reset();
+      show("");
       openReport(null);
       return;
     }
@@ -416,7 +526,11 @@ function App() {
     openReport(null);
     reset();
     studyMode(false);
+    dailyMode(false);
+    filter("All themes");
     setTab(name);
+    if (route() !== name)
+      window.history.pushState(null, "", "#" + name.toLowerCase());
     show("");
   }
   function begin(event) {
@@ -424,10 +538,30 @@ function App() {
       color === "random" ? (event && Math.random() < 0.5 ? "b" : "w") : color;
     id.current = Date.now();
     reset(initial, c);
-    clock({ w: time * 60, b: time * 60 });
+    stamp.current = Date.now();
+    bank.current = { w: time * 60, b: time * 60 };
+    clock(bank.current);
     start(true);
   }
+  function expire() {
+    const decision = timeout(game, turn);
+    flag(decision === "Draw");
+    finish(decision);
+  }
   function commit(m) {
+    if ((active || setup) && time) {
+      const now = Date.now(),
+        remaining = nextClock(bank.current[turn], stamp.current, inc, now);
+      if (!remaining) {
+        expire();
+        return;
+      }
+      if (remaining - inc <= Math.min(time * 6, 30))
+        timed.current = [...timed.current, cursor];
+      bank.current = { ...bank.current, [turn]: remaining };
+      clock(bank.current);
+      stamp.current = now;
+    }
     clear();
     let a = new Chess(game.fen()).move(m);
     if (sound) soundMove(a, a.color === side);
@@ -437,87 +571,72 @@ function App() {
   function move(m) {
     if (!enabled) return;
     if (setup) begin();
-    if (task) {
+    if (task && !task.drill) {
       let a = new Chess(game.fen()).move(m);
       if (
         a.lan !== task.line[cursor] &&
         !(puzzle && a.san.endsWith("#") && cursor === task.line.length - 1)
       ) {
-        if (puzzle && !failed) {
-          rate(puzzleUpdate(rating, task.level, false));
-          review([...new Set([...missed, task.id])]);
-        }
-        fail(true);
+        miss();
+        bounce(a);
+        count((n) => n + 1);
+        if (sound) soundMove(a, true);
         say(
-          a.san +
-            "? I admire the confidence. Try a different move or ask for a hint.",
+          puzzle
+            ? a.san + "? " + oops[attempts % oops.length]
+            : explainAlternative(a, task, cursor),
         );
         return;
       }
       if (cursor + 1 === task.line.length) {
         if (puzzle) {
-          remember([...seen, task.id]);
+          if (!seen.includes(task.id)) remember([...seen, task.id]);
+          if (!today.includes(task.id))
+            setDaily({ ...daily, [dayKey()]: [...today, task.id] });
           if (!failed) {
-            rate(puzzleUpdate(rating, task.level, true));
+            if (!task.personal && !seen.includes(task.id))
+              rate(puzzleUpdate(rating, task.level, true));
             review(missed.filter((id) => id !== task.id));
+            if (schedule[task.id]) {
+              const next = scheduleAttempt(schedule[task.id], true);
+              scheduleSet({ ...schedule, [task.id]: next });
+            }
           }
         } else complete([...new Set([...done, task.name])]);
       }
     }
     commit(m);
   }
-  effect(() => {
-    if (!active || !time || end || over) return;
-    let stamp = Date.now(),
-      left = clocks[turn];
-    const timer = setInterval(() => {
-      let rest = left - (Date.now() - stamp) / 1000;
-      clock((prev) => ({ ...prev, [turn]: Math.max(0, rest) }));
-      if (rest <= 0) finish(sides[opposite(turn)] + " wins on time");
-    }, 200);
-    return () => clearInterval(timer);
-  }, [active, time, turn, end, over]);
-  effect(() => {
-    if (auto) {
-      const id = setTimeout(() => commit(task.line[cursor]), 460);
-      return () => clearTimeout(id);
-    }
-    if (!active || outcome || past || turn === side) return;
-    let cancelled = false,
-      stop,
-      timer;
-    const due = Date.now() + 210 + Math.random() * 100;
-    const deliver = (m) => {
-      if (!cancelled)
-        timer = setTimeout(
-          () => {
-            if (m) commit(m);
-            else finish("Engine unavailable");
-          },
-          Math.max(0, due - Date.now()),
-        );
-    };
-    function stock() {
-      stop = playStock(game, depth, elo, deliver);
-    }
-    if (engine === "Maia")
-      human(game, elo, elo).then((m) => {
-        if (cancelled) return;
-        if (m) {
-          warn(false);
-          deliver(m);
-        } else {
-          warn(true);
-          stock();
-        }
-      });
-    else stock();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      stop?.();
-    };
-  }, [game, active, outcome, auto]);
+  useTurns({
+    active,
+    time,
+    end,
+    over,
+    bank,
+    turn,
+    stamp,
+    clock,
+    expire,
+    game,
+    premove,
+    side,
+    outcome,
+    pre,
+    commit,
+    say,
+    task,
+    auto,
+    solved,
+    done,
+    complete,
+    cursor,
+    past,
+    finish,
+    depth,
+    elo,
+    engine,
+    warn,
+  });
   effect(() => {
     if (!thinking) return;
     return fish(game, depth, 20, lines, (move, data) => {
@@ -534,13 +653,15 @@ function App() {
     const square = move.slice(0, 2);
     suggest(move);
     arrow(square);
-    say(
-      "Try the " +
-        pieceName[game.get(square).type] +
-        " on " +
-        square +
-        ". Where would you put it?",
-    );
+    say(clue(game.get(square).type, square));
+  }
+  function miss() {
+    if (puzzle && !failed) {
+      if (!task.personal) rate(puzzleUpdate(rating, task.level, false));
+      review([...missed.filter((id) => id !== task.id), task.id]);
+      scheduleSet({ ...schedule, [task.id]: scheduleAttempt(null, false) });
+    }
+    fail(true);
   }
   const hintLabel =
     hint.length === 2
@@ -560,42 +681,28 @@ function App() {
       clear();
       return;
     }
-    if (task) {
+    if (task && !task.drill) {
       pieceHint(task.line[cursor]);
-      if (puzzle) {
-        fail(true);
-        review([...new Set([...missed, task.id])]);
-      }
+      if (puzzle) miss();
     } else busy(true);
   }
-  function nextPuzzle(t = theme, r = rating) {
-    const candidates = pool.filter(
-      (a) => t === "All themes" || a[3].split(" ").includes(t),
-    );
-    if (!candidates.length) return;
-    const solvedIds = new Set(seen);
-    const fresh = candidates.filter(
-      (a) => !solvedIds.has(a[4]) && a[4] !== task?.id,
-    );
-    const [f, m, level, tags, id] = (fresh.length ? fresh : candidates)
-      .map((a) => [Math.abs(a[2] - r) + Math.random() * 180, a])
-      .sort((a, b) => a[0] - b[0])[0][1];
-    loadPuzzle([f, m, level, tags, id]);
-  }
-  function loadPuzzle([f, m, level, tags, id]) {
-    let [first, ...line] = m.split(" "),
-      g = position(f, [first]);
-    reset(g.fen(), g.turn(), { line, id, level, tags, first: g.history()[0] });
-  }
+  const nextPuzzle = puzzlePicker({
+    theme,
+    rating,
+    personal,
+    pool,
+    missed,
+    due,
+    candidates,
+    task,
+    scheduleSet,
+    schedule,
+    review,
+    seen,
+    reset,
+  });
   function lesson(i) {
-    const [name, note, path, pre, f] = courses[i],
-      g = position(f, pre?.split(" ").filter(Boolean));
-    reset(g.fen(), g.turn(), {
-      name,
-      note,
-      i,
-      line: path.split(" ").map((m) => g.move(m).lan),
-    });
+    startLesson(i, reset);
   }
   function player(c) {
     const me = c === side,
@@ -621,7 +728,21 @@ function App() {
         {active && !outcome && turn === c && <i className="dot" />}
         {c === (flip ? "b" : "w") && <PlanTools plan={plan} />}
         <div className={"clock " + (active && turn === c ? "running" : "")}>
-          {time && play ? (
+          {training ? (
+            <small>
+              {puzzle
+                ? me
+                  ? "You"
+                  : task?.personal
+                    ? "Review"
+                    : (task?.level ?? "…")
+                : me
+                  ? "You"
+                  : task?.drill
+                    ? "Engine"
+                    : "Lesson"}
+            </small>
+          ) : time && play ? (
             Math.floor(seconds / 60) +
             ":" +
             String(seconds % 60).padStart(2, "0")
@@ -632,35 +753,45 @@ function App() {
       </div>
     );
   }
-  const advice = thinking
-    ? "I’m checking the position with Stockfish…"
-    : msg ||
-      (active && resultName ? finalWords[resultName] : null) ||
-      (coached && active && lastMine >= 0
-        ? feedback?.label
-          ? all[lastMine].san +
-            " · " +
-            feedback.label +
-            ". " +
-            comment(feedback, all[lastMine], lastMine)
-          : feedback?.error
-            ? "I couldn’t evaluate that move."
-            : "Checking " + all[lastMine].san + "…"
-        : null) ||
-      (solved
-        ? "You found it. There goes my perfectly good lecture."
-        : task?.note ||
-          (puzzle
-            ? "Look for checks, captures and threats."
-            : coach
-              ? "Play both sides, load a position, or ask me to find the strongest move."
-              : setup
-                ? coached
-                  ? "I’ll grade every move. Yes, even the ones you call “creative.”"
-                  : "Your move. Try to keep both rooks this time."
-                : outcome
-                  ? "Let’s review the turning points together."
-                  : "Stuck? Tap the hint button. I won’t tell the pawns."));
+  const advice =
+    active && turn !== side && engine === "Maia" && typeof loading === "number"
+      ? "Loading Maia · " +
+        loading +
+        "%" +
+        (loading === 100 ? " · Starting the engine…" : "")
+      : fallback && active
+        ? "Maia couldn’t reply. Stockfish covered that turn."
+        : premove
+          ? "Premove " + premove + " queued. Tap the board to cancel."
+          : thinking
+            ? "I’m checking the position with Stockfish…"
+            : msg ||
+              (active && resultName ? finalWords[resultName] : null) ||
+              (coached && active && lastMine >= 0
+                ? feedback?.label
+                  ? all[lastMine].san +
+                    " · " +
+                    feedback.label +
+                    ". " +
+                    comment(feedback, all[lastMine], lastMine)
+                  : feedback?.error
+                    ? "I couldn’t evaluate that move."
+                    : "Checking " + all[lastMine].san + "…"
+                : null) ||
+              (solved
+                ? cheers[(seen.length + done.length) % cheers.length]
+                : task?.note ||
+                  (puzzle
+                    ? "Look for checks, captures and threats."
+                    : coach
+                      ? "Play both sides, load a position, or ask me to find the strongest move."
+                      : setup
+                        ? coached
+                          ? "I’ll grade every move. Yes, even the ones you call “creative.”"
+                          : "Your move. Try to keep both rooks this time."
+                        : outcome
+                          ? "Let’s review the turning points together."
+                          : "Stuck? Tap the hint button. I won’t tell the pawns."));
   const historyPanel =
     setup || training ? null : (
       <>
@@ -938,6 +1069,25 @@ function App() {
           coords={coords}
           close={() => openReport(null)}
         />
+      ) : tab === "Courses" && !task ? (
+        <Catalog
+          {...{
+            lesson,
+            done,
+            games,
+            repertoire,
+            saveLines,
+            reset,
+            today,
+            due,
+            inert: !!modal || menu,
+          }}
+          daily={() => {
+            navigate("Puzzles");
+            filter("All themes");
+            dailyMode(true);
+          }}
+        />
       ) : (
         <main
           inert={!!modal || menu}
@@ -948,8 +1098,12 @@ function App() {
         >
           <section>
             {player(flip ? "w" : "b")}
-            <div className={"frame " + (meter && !training ? "" : "plain")}>
-              {meter && !training && (
+            <div
+              className={
+                "frame " + ((meter || coach) && !training ? "" : "plain")
+              }
+            >
+              {(meter || coach) && !training && (
                 <Evaluation
                   game={game}
                   flip={flip}
@@ -961,8 +1115,16 @@ function App() {
               <Board
                 plan={plan}
                 key={tab + base + String(flip)}
-                moves={visible}
-                {...{ game, flip, move, hint, enabled, coords, setName }}
+                moves={wrong ? [...visible, wrong] : visible}
+                game={wrong ? new Chess(wrong.after) : game}
+                waiting={
+                  active && !past && !outcome && turn !== side ? side : null
+                }
+                premove={premove}
+                pre={pre}
+                wrong={wrong?.to}
+                hint={wrong ? "" : hint}
+                {...{ flip, move, enabled, coords, setName }}
               />
             </div>
             {player(flip ? "b" : "w")}
@@ -970,245 +1132,81 @@ function App() {
           <aside key={tab + String(setup) + String(study)}>
             <div className="panel">
               {setup ? (
-                <>
-                  <div className="row">
-                    <h1>{coached ? "Play with Saher" : "New game"}</h1>
-                    <Icon
-                      title="Game settings"
-                      onClick={() => show("Settings")}
-                    >
-                      <Settings2 />
-                    </Icon>
-                  </div>
-                  <div>
-                    <label>Playing style</label>
-                    <div className="seg">
-                      {["Maia", "Stockfish"].map((n, i) => (
-                        <button
-                          key={n}
-                          aria-pressed={engine === n}
-                          className={engine === n ? "picked" : ""}
-                          onClick={() => setEngine(n)}
-                        >
-                          {i ? <Cpu /> : <BrainCircuit />}
-                          {i ? "Stockfish" : "Human-like"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="opponentSetup">
-                    <button
-                      className="matchName"
-                      aria-label="Choose cat"
-                      onClick={() => show("Choose opponent")}
-                    >
-                      <Opponent elo={elo} />
-                      <div>
-                        <small>
-                          Opponent <ChevronDown />
-                        </small>
-                        <b>{catName(elo)}</b>
-                      </div>
-                    </button>
-                    <Rating value={elo} onChange={setElo} />
-                  </div>
-                  <div>
-                    <label>Play as</label>
-                    <div className="choices">
-                      {[
-                        ["w", "White"],
-                        ["random", "Random"],
-                        ["b", "Black"],
-                      ].map(([c, l]) => (
-                        <button
-                          key={c}
-                          aria-label={l}
-                          aria-pressed={color === c}
-                          className={color === c ? "picked" : ""}
-                          onClick={() => {
-                            setColor(c);
-                            setFlip(c === "b");
-                            setSide(c === "b" ? "b" : "w");
-                          }}
-                        >
-                          {c === "random" ? (
-                            <Shuffle />
-                          ) : (
-                            <img src={"/" + setName + "/" + c + "K.svg"} />
-                          )}
-                          {l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="time">
-                    <label>Time control</label>
-                    <Clock3 />
-                    <Select
-                      aria-label="Time control"
-                      value={time}
-                      onChange={(e) => setTime(+e.target.value)}
-                    >
-                      {[0, 1, 3, 5, 10, 15, 30].map((t) => (
-                        <option key={t} value={t}>
-                          {t ? t + " minutes" : "Unlimited"}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <button className="primary start" onClick={begin}>
-                    <Play fill="currentColor" />
-                    Start game
-                  </button>
-                  {coached && (
-                    <button
-                      onClick={() => {
-                        reset();
-                        studyMode(true);
-                      }}
-                    >
-                      Analysis board · PGN / FEN
-                    </button>
-                  )}
-                </>
+                <PlaySetup
+                  {...{
+                    coached,
+                    show,
+                    engine,
+                    setEngine,
+                    elo,
+                    setElo,
+                    color,
+                    setColor,
+                    setFlip,
+                    setSide,
+                    setName,
+                    time,
+                    setTime,
+                    inc,
+                    setInc,
+                    begin,
+                    reset,
+                    studyMode,
+                    loading,
+                  }}
+                />
               ) : !training ? (
                 historyPanel
               ) : puzzle ? (
-                <>
-                  <div className="row">
-                    <h1>Puzzles</h1>
-                    <strong>{rating} Elo</strong>
-                  </div>
-                  <Select
-                    aria-label="Puzzle theme"
-                    value={theme}
-                    onChange={(e) => {
-                      filter(e.target.value);
-                      nextPuzzle(e.target.value);
-                    }}
-                  >
-                    {[
-                      "All themes",
-                      "fork",
-                      "pin",
-                      "skewer",
-                      "discoveredAttack",
-                      "mateIn1",
-                      "mateIn2",
-                      "sacrifice",
-                      "opening",
-                      "middlegame",
-                      "endgame",
-                      "rookEndgame",
-                    ].map((s) => (
-                      <option key={s} value={s}>
-                        {s.replace(/([A-Z0-9])/g, " $1")}
-                      </option>
-                    ))}
-                  </Select>
-                  {task ? (
-                    <>
-                      <h2>{solved ? "Solved" : sides[side] + " to move"}</h2>
-                      <div className="muted">
-                        Puzzle {task.level} · Last move{" "}
-                        {history.at(-1) || task.first}
-                      </div>
-                      {solved ? (
-                        <p>{task.tags}</p>
-                      ) : (
-                        <button
-                          className="secondary"
-                          disabled={auto}
-                          onClick={hintMe}
-                        >
-                          <Lightbulb />
-                          {hint ? hintLabel : "Hint"}
-                        </button>
-                      )}
-                      <button className="primary" onClick={() => nextPuzzle()}>
-                        Next puzzle <ArrowRight />
-                      </button>
-                      {missed.length > 0 && (
-                        <button
-                          onClick={() => {
-                            filter("All themes");
-                            loadPuzzle(pool.find((a) => a[4] === missed[0]));
-                          }}
-                        >
-                          Retry missed puzzles ({missed.length})
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    "Loading…"
-                  )}
-                </>
+                <PuzzlePanel
+                  {...{
+                    rating,
+                    theme,
+                    filter,
+                    nextPuzzle,
+                    task,
+                    solved,
+                    side,
+                    history,
+                    auto,
+                    hintMe,
+                    hint,
+                    hintLabel,
+                    missed,
+                    due,
+                    personal,
+                    today,
+                    session,
+                    failed,
+                  }}
+                />
               ) : task ? (
-                <>
-                  <button onClick={() => reset()}>
-                    <ChevronLeft />
-                    All courses
-                  </button>
-                  <h1>{task.name}</h1>
-                  <p>{task.note}</p>
-                  {solved ? (
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        task.i < courses.length - 1
-                          ? lesson(task.i + 1)
-                          : reset()
-                      }
-                    >
-                      Continue <ArrowRight />
-                    </button>
-                  ) : (
-                    <button
-                      disabled={auto}
-                      onClick={hintMe}
-                      className="secondary"
-                    >
-                      <Lightbulb />
-                      {hint ? hintLabel : "Hint"}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h1>Courses</h1>
-                  <div className="list">
-                    {courses.map(([name], i) => (
-                      <React.Fragment key={name}>
-                        {[0, 5, 9, 11, 14].includes(i) && (
-                          <label>
-                            {
-                              {
-                                0: "Foundations",
-                                5: "Openings",
-                                9: "Tactics",
-                                11: "Endgames",
-                                14: "Advanced combinations",
-                              }[i]
-                            }
-                          </label>
-                        )}
-                        <button onClick={() => lesson(i)}>
-                          {name}
-                          {done.includes(name) ? <Check /> : <ChevronRight />}
-                        </button>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                </>
-              )}
+                <Lesson
+                  {...{
+                    task,
+                    reset,
+                    solved,
+                    lesson,
+                    auto,
+                    hintMe,
+                    hint,
+                    hintLabel,
+                    outcome,
+                    base,
+                    side,
+                  }}
+                />
+              ) : null}
             </div>
             <div className="saher">
               <Saher
                 mood={
-                  solved
-                    ? "Solved"
-                    : resultName ||
-                      (coached ? feedback?.label : failed ? "Mistake" : null)
+                  wrong
+                    ? "Mistake"
+                    : solved
+                      ? "Solved"
+                      : resultName ||
+                        (coached ? feedback?.label : failed ? "Mistake" : null)
                 }
               />
               <div>
@@ -1223,9 +1221,7 @@ function App() {
                 <p aria-live="polite">
                   {plan.drawing
                     ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
-                    : task?.note && !msg && !solved
-                      ? "Follow the lesson on the board. I can show you the next move."
-                      : advice}
+                    : advice}
                 </p>
               </div>
             </div>
@@ -1383,105 +1379,39 @@ function App() {
             ) : modal === "Clock running" ? (
               <p>Finish this timed game to review saved games.</p>
             ) : modal === "Saved games" ? (
-              <div className="list saved">
-                {games.length > 0 && <Trends games={games} />}
-                {!games.length && (
-                  <p>
-                    Your Play and Coach games will appear here on this device.
-                  </p>
-                )}
-                {games.map((g) => (
-                  <button
-                    key={g.id}
-                    onClick={() => {
-                      show("");
-                      openReport(g);
-                      window.scrollTo(0, 0);
-                    }}
-                  >
-                    <span>
-                      {g.tab} · {g.opponent || catName(g.elo)} · {g.elo}
-                      <br />
-                      <small>
-                        {new Date(g.id).toLocaleString()} ·{" "}
-                        {Math.ceil(g.moves.length / 2)} moves
-                        <br />
-                        {g.outcome || "Unfinished"} · {g.rows?.length || 0}/
-                        {g.moves.length} graded
-                      </small>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                ))}
-              </div>
+              <SavedGames
+                {...{
+                  games,
+                  listGames,
+                  show,
+                  openReport,
+                  active,
+                  id,
+                  end,
+                  review,
+                  missed,
+                  scheduleSet,
+                  schedule,
+                  report,
+                }}
+              />
             ) : modal === "Settings" ? (
-              <>
-                <label>
-                  Board{" "}
-                  <Select
-                    value={palette}
-                    onChange={(e) => setPalette(e.target.value)}
-                  >
-                    {["Olive", "Sage", "Slate", "Walnut"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </Select>
-                </label>
-                <label>
-                  Pieces
-                  <Select
-                    value={setName}
-                    onChange={(e) => choosePieces(e.target.value)}
-                  >
-                    <option value="flat">Flat</option>
-                    <option value="polar">Polar</option>
-                    <option value="pieces">Classic</option>
-                  </Select>
-                </label>
-                <label>
-                  Evaluation bar
-                  <input
-                    type="checkbox"
-                    checked={meter}
-                    onChange={() => toggleMeter(!meter)}
-                  />
-                </label>
-                <label>
-                  Coordinates
-                  <input
-                    type="checkbox"
-                    checked={coords}
-                    onChange={() => setCoords(!coords)}
-                  />
-                </label>
-                <label>
-                  Stockfish depth limit{" "}
-                  <Select
-                    value={depth}
-                    onChange={(e) => setDepth(+e.target.value)}
-                  >
-                    {[8, 12, 14, 16, 20, 24].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </Select>
-                </label>
-                <label>
-                  Analysis lines{" "}
-                  <Select
-                    value={lines}
-                    onChange={(e) => setLines(+e.target.value)}
-                  >
-                    {[1, 2, 3, 4].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </Select>
-                </label>
-                <p>
-                  Search stops at the depth limit or time budget. Elo settings
-                  are approximate.
-                </p>
-                <a href="https://github.com/Sam4d/sq64">Source and credits</a>
-              </>
+              <Preferences
+                {...{
+                  palette,
+                  setPalette,
+                  setName,
+                  choosePieces,
+                  meter,
+                  toggleMeter,
+                  coords,
+                  setCoords,
+                  depth,
+                  setDepth,
+                  lines,
+                  setLines,
+                }}
+              />
             ) : modal === "Position" ? (
               <>
                 <textarea
@@ -1549,3 +1479,10 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () =>
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch(() => console.warn("Offline storage unavailable")),
+  );
+}

@@ -30,3 +30,12 @@ export async function cacheReview(data, rows) {
       store.put({ ...game, rows });
   };
 }
+export async function removeGame(id) {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("games", "readwrite");
+    tx.objectStore("games").delete(id);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+}

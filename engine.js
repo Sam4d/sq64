@@ -2,12 +2,33 @@ import { stockSettings, novicePick } from "./strength.js";
 let maia,
   pending = new Map(),
   seq = 0;
+let status = "idle";
+const listeners = new Set();
+function publish(v) {
+  status = v;
+  for (const listener of listeners) listener(v);
+}
+export function trackMaia(listener) {
+  listeners.add(listener);
+  listener(status);
+  return () => listeners.delete(listener);
+}
 export function warmMaia() {
   if (maia) return;
+  publish(0);
   maia = new Worker(new URL("./maia.js", import.meta.url), { type: "module" });
-  maia.onmessage = ({ data }) =>
+  maia.onmessage = ({ data }) => {
+    if (data.progress != null) return publish(data.progress);
+    if (data.failed) publish("failed");
+    if (data.ready) {
+      publish("ready");
+      for (const fn of pending.values()) fn.start();
+      return;
+    }
     pending.get(data.id)?.(data.likelihood ?? data.move);
+  };
   maia.onerror = () => {
+    publish("failed");
     for (let callback of pending.values()) callback(null);
     maia.terminate();
     maia = null;
@@ -23,7 +44,12 @@ export function human(game, elo, rating, observed) {
       clearTimeout(timer);
       resolve(m);
     };
-    const timer = setTimeout(() => done(null), observed ? 12000 : 950);
+    let timer = setTimeout(() => done(null), 90000);
+    done.start = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => done(null), observed ? 15000 : 4000);
+    };
+    if (status === "ready") done.start();
     pending.set(id, done);
     maia.postMessage({
       id,

@@ -25,6 +25,7 @@ import { useGrades, grades, stats, timeline } from "./analysis";
 import { catName } from "./Opponent";
 import Saher from "./Saher";
 import { usePerformance } from "./performance";
+import { Engine } from "./engine";
 import { cacheReview } from "./archive";
 export function Trends({ games }) {
   const mine = games.flatMap((g) =>
@@ -108,7 +109,8 @@ export default function Review({ data, book, coords, close, inert, setName }) {
       depth === 11 &&
       rows.length === history.length &&
       rows.at(-1)?.label &&
-      data.rows?.length !== rows.length
+      (data.rows?.length !== rows.length ||
+        data.rows?.some((r) => r.baseline == null))
     )
       cacheReview(data, rows).catch(() => {});
   }, [rows, depth, data]);
@@ -181,12 +183,51 @@ export default function Review({ data, book, coords, close, inert, setName }) {
     .slice(0, index + 1)
     .filter((a) => a.opening)
     .at(-1)?.opening;
+  const check = React.useRef(new Engine());
+  React.useEffect(() => () => check.current.dispose(), [index, mode, depth]);
+  React.useEffect(() => {
+    function keys(e) {
+      if (inert || e.target.matches("input,textarea,select")) return;
+      const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if (step && history[index + step]) {
+        e.preventDefault();
+        jump(index + step);
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
   function attempt(move) {
-    const a = new Chess(m.before).move(move);
+    const g = new Chess(m.before),
+      a = g.move(move);
+    check.current.dispose();
     if (move === r.best || a.san.endsWith("#")) {
       say("Found it! " + a.san + " is correct.");
       view("line");
-    } else say(a.san + " is legal. Try another idea or show the line.");
+      return;
+    }
+    const judge = (cp) =>
+      say(
+        cp == null
+          ? "Couldn’t check that one. Try again."
+          : -cp >= r.baseline - 35
+            ? "Correct! " +
+              a.san +
+              " works too. The engine’s first choice was " +
+              r.bestSan +
+              "."
+            : a.san + " gives up too much. Try another move.",
+      );
+    if (g.isGameOver()) return judge(0);
+    say("Checking " + a.san + "…");
+    check.current.search(
+      g.fen(),
+      depth,
+      20,
+      1,
+      depth > 11 ? 650 : 300,
+      (_, lines) => judge(lines[0]?.cp),
+    );
   }
   return (
     <main className="review" inert={inert}>

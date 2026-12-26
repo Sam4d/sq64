@@ -4,11 +4,35 @@ import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href };
 let session;
+async function load() {
+  const res = await fetch("/maia3-5m.fp16.onnx");
+  if (!res.ok) throw Error("Maia download failed");
+  const total = Number(res.headers.get("content-length"));
+  const reader = res.body.getReader(),
+    parts = [];
+  let received = 0,
+    last = -1;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.length;
+    parts.push(value);
+    const pct = total ? Math.floor((received * 100) / total) : 0;
+    if (pct !== last) {
+      last = pct;
+      self.postMessage({ progress: pct });
+    }
+  }
+  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+  const model = await ort.InferenceSession.create(bytes);
+  self.postMessage({ ready: true });
+  return model;
+}
 self.onmessage = async ({
   data: { id, elo, rating, board, turn, moves, warm, observed },
 }) => {
   try {
-    session ??= ort.InferenceSession.create("/maia3-5m.fp16.onnx");
+    session ??= load();
     if (warm) {
       await session;
       return;
@@ -70,6 +94,7 @@ self.onmessage = async ({
   } catch (error) {
     console.error(error);
     session = null;
+    self.postMessage({ failed: true });
     self.postMessage({ id, move: null });
   }
 };

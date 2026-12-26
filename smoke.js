@@ -25,8 +25,10 @@ await click("Get a hint");
 await p.waitForSelector(".arrow.source");
 assert.equal(await p.locator(".variation").count(), 0);
 assert.equal(
-  (await p.locator(".saher p").innerText()).match(/[a-h][1-8]/g).length,
-  1,
+  (await p.locator(".saher p").innerText()).includes(
+    (await p.locator(".arrow.source").getAttribute("aria-label")).split(" ")[2],
+  ),
+  true,
 );
 await p.screenshot({ path: "/tmp/piece-hint.png" });
 await click("Show move");
