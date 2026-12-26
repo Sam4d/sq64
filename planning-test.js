@@ -43,11 +43,14 @@ for (const mobile of [true, false]) {
       ["touchStart", "g1"],
       ["touchMove", "f3"],
       ["touchEnd", null],
-    ])
+    ]) {
       await cdp.send("Input.dispatchTouchEvent", {
         type,
         touchPoints: s ? [await center(s)] : [],
       });
+      // Space touch events like a finger gesture so Chromium does not suppress the next tap as a fling.
+      await p.waitForTimeout(type === "touchEnd" ? 350 : 85);
+    }
   } else {
     await sq("f6").click({ button: "right" });
     const a = await center("g1"),
@@ -64,7 +67,8 @@ for (const mobile of [true, false]) {
   await p.screenshot({
     path: mobile ? "/tmp/phoneplan.png" : "/tmp/desktopplan.png",
   });
-  await btn("Clear markings").click();
+  if (mobile) await btn("Clear markings").tap();
+  else await btn("Clear markings").click();
   assert.equal(await p.locator(".marked,.planRoute").count(), 0);
   if (mobile) {
     await btn("Done").tap();
