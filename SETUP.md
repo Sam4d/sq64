@@ -14,6 +14,6 @@ Until credentials are supplied, accounts stay disabled. Guest archives and signe
 
 ## Animation and testing
 
-The Three.js model lives in art/studio.js. Run `npx playwright install chromium` then `npm run render:saher` to regenerate the transparent animated WebPs and still frame. Set CHROME to a Chromium executable if needed. The runtime only loads the current pose. Reduced motion and data saver use the still frame.
+Saher uses the four illustrated expressions in public/saher-anime.webp. Saher.jsx defines the 320-unit SVG cutouts, facial details and reaction states. saher.css controls timing and parallax. Reduced motion retains static expressions without the animation. Set CHROME to a Chromium executable for Playwright if needed.
 
 Run `npm test` for chess data and rule checks. Run `npx vite preview --port 4196` after building, then set URL to http://localhost:4196 and run `node ui-test.js`, `node extensions-test.js` and the other browser tests. The username import test needs access to the public chess APIs.

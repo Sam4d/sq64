@@ -51,8 +51,8 @@ try {
   const face = page.locator(".saher .cat");
   await page.waitForTimeout(420);
   await shot("catcoach");
-  const sprite = face.locator("img");
-  await sprite.evaluate((e) => e.decode());
+  const sprite = face.locator(".rendered");
+  await page.waitForSelector(".headPlane image");
   const frame = await sprite.screenshot();
   await page.waitForTimeout(320);
   assert(
@@ -63,7 +63,7 @@ try {
   await click("Ask Saher for a tip");
   assert.notEqual(await page.locator(".saher p").innerText(), advice);
   await page.waitForTimeout(550);
-  assert.match(await sprite.getAttribute("src"), /smug/);
+  assert.match(await face.getAttribute("class"), /smug/);
   await shot("catpet");
   await click("All courses");
   assert.equal(
@@ -86,11 +86,11 @@ try {
       .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
-  await page.waitForSelector('.daily .cat img[src$="still.webp"]');
+  await page.waitForSelector('.daily .cat image[href="/saher-anime.webp"]');
   assert.deepEqual(errors, []);
   console.log(
     icons.length,
-    "unique icons. Filters, speech, paw and reduced motion passed.",
+    "unique icons. Filters, speech, layered animation and reduced motion passed.",
   );
 } finally {
   await browser.close();

@@ -6,8 +6,7 @@
   "scripts": {
     "test": "node test.js",
     "build": "vite build && node offline.js",
-    "dev": "vite",
-    "render:saher": "node art/render.js"
+    "dev": "vite"
   },
   "keywords": [],
   "author": "",
@@ -26,7 +25,6 @@
   "devDependencies": {
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "sharp": "^0.35.6",
-    "three": "^0.188.0"
+    "sharp": "^0.35.6"
   }
 }
