@@ -1,3 +1,7 @@
+import Account from "./Account";
+import { authReady } from "./identity";
+import { Training } from "./Training";
+import { Storage, Share } from "./Extra";
 import React, {
   useState as state,
   useEffect as effect,
@@ -51,7 +55,13 @@ import Review, { Badge } from "./Review";
 import { timeline, useGrades } from "./analysis";
 import { archive } from "./archive";
 import { puzzleUpdate } from "./strength";
-import { fish, warmMaia, warmOpponent } from "./engine";
+import {
+  Engine,
+  withinTolerance,
+  fish,
+  warmMaia,
+  warmOpponent,
+} from "./engine";
 import { courses } from "./courses";
 
 import {
@@ -79,6 +89,7 @@ import { SavedGames } from "./GameTools";
 import { PlaySetup, useTurns } from "./Play";
 import { Preferences, Icon, Rating } from "./Settings";
 import "./learning.css";
+import "./saher.css";
 function saved(name, value) {
   const [v, set] = state(() => read(name, value));
   effect(() => write(name, v), [v]);
@@ -150,6 +161,44 @@ function route() {
 const resume = restore(route());
 const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
+  effect(() => {
+    const err = () => say("Cloud sync paused. Open Profile to retry.");
+    window.addEventListener("sync-error", err);
+    if (location.search.includes("code="))
+      authReady.then(({ user }) => {
+        if (user) show("Your progress");
+      });
+    return () => window.removeEventListener("sync-error", err);
+  }, []);
+  const [lab, launch] = state(null),
+    [pickedOpening, chooseOpening] = state(""),
+    [drawReason, drawMessage] = state("");
+  const shared = useRef(new URLSearchParams(location.search));
+  effect(() => {
+    const fen = shared.current.get("fen");
+    if (fen && tab === "Coach") {
+      try {
+        const g = new Chess(fen);
+        if (
+          g.isAttacked(
+            g.findPiece({ type: "k", color: opposite(g.turn()) })[0],
+            g.turn(),
+          )
+        )
+          throw Error();
+        reset(g.fen(), g.turn());
+        studyMode(true);
+      } catch {
+        say("Invalid shared position.");
+      }
+    }
+    if (fen || shared.current.has("puzzle"))
+      window.history.replaceState(null, "", location.pathname + location.hash);
+  }, []);
+  const [checking, setChecking] = state(false),
+    judge = useRef(new Engine()),
+    [caution, toggleCaution] = saved("caution", false),
+    [proposal, propose] = state("");
   const [tab, setTab] = state(route),
     [modal, show] = state(""),
     [elo, setElo] = saved("elo", 1200),
@@ -168,7 +217,7 @@ function App() {
     [depth, setDepth] = saved("depth", 14),
     [lines, setLines] = saved("lines", 2),
     [palette, setPalette] = saved("boardPalette", "Olive");
-  const [base, setBase] = state(initial),
+  const [base, setBase] = state(resume?.base ?? initial),
     [moves, record] = state(resume?.moves ?? []),
     [cursor, seek] = state(resume?.moves.length ?? 0),
     [hint, arrow] = state(""),
@@ -196,6 +245,11 @@ function App() {
     [report, openReport] = state(null),
     [games, listGames] = state([]),
     [storageError, storageFail] = state(false);
+  effect(() => {
+    const log = read("ratingLog", []);
+    if (log.at(-1)?.split(":")[1] !== String(rating))
+      write("ratingLog", [...log.slice(-364), Date.now() + ":" + rating]);
+  }, [rating]);
   const id = useRef(resume?.id ?? Date.now()),
     stamp = useRef(Date.now()),
     bank = useRef(clocks),
@@ -275,10 +329,30 @@ function App() {
     past = cursor < moves.length,
     over = useMemo(() => game.isGameOver() || repetition, [game, repetition]),
     setup = play && !active;
+  const waiting =
+    active &&
+    !over &&
+    !end &&
+    side !== turn &&
+    engine === "Maia" &&
+    loading !== "ready" &&
+    loading !== "failed";
+  const paused = useRef(false);
+  React.useLayoutEffect(() => {
+    if (paused.current && !waiting) stamp.current = Date.now();
+    paused.current = waiting;
+  }, [waiting]);
+  effect(() => {
+    setChecking(false);
+    propose("");
+    return () => judge.current.dispose();
+  }, [game, task, tab, end]);
   const solved =
       task &&
       (task.drill
-        ? game.isCheckmate() && turn !== side
+        ? task.hold
+          ? over && !game.isCheckmate()
+          : game.isCheckmate() && turn !== side
         : cursor === task.line.length),
     auto = task && !solved && cursor % 2 === 1;
   const outcome =
@@ -292,7 +366,10 @@ function App() {
     !outcome &&
     (!past || coach) &&
     !wrong &&
-    (coach || (play && side === turn) || (task && !solved && !auto));
+    !checking &&
+    (coach ||
+      (play && !(setup && pickedOpening) && side === turn) ||
+      (task && !solved && !auto));
   effect(() => {
     if (active && !past && over && !end) finish(outcome);
   }, [active, past, over, end, outcome]);
@@ -300,15 +377,16 @@ function App() {
   const resultReason =
     end !== "Draw"
       ? end
-      : flagDraw
-        ? "Time expired · Opponent has only a king"
-        : repetition
-          ? "Threefold repetition"
-          : game.isStalemate()
-            ? "Stalemate"
-            : game.isInsufficientMaterial()
-              ? "Insufficient material"
-              : "Fifty-move rule";
+      : drawReason ||
+        (flagDraw
+          ? "Time expired · Opponent has only a king"
+          : repetition
+            ? "Threefold repetition"
+            : game.isStalemate()
+              ? "Stalemate"
+              : game.isInsufficientMaterial()
+                ? "Insufficient material"
+                : "Fifty-move rule");
   const announced = useRef(null);
   effect(() => {
     if (!active || !resultName || announced.current === id.current) return;
@@ -365,10 +443,12 @@ function App() {
         moves,
         bank: bank.current,
         stamp: stamp.current,
+        paused: waiting,
+        base,
         timed: timed.current,
       });
     else if (active || read("live", {}).id === id.current) write("live", null);
-  }, [active, end, moves, over]);
+  }, [active, end, moves, over, waiting, engine]);
   effect(() => {
     const onHash = () => {
       if (location.hash === "#games") {
@@ -437,7 +517,8 @@ function App() {
   effect(() => {
     if (engine === "Maia" && play && !navigator.connection?.saveData)
       warmMaia();
-    if (engine === "Stockfish" && play) warmOpponent();
+    if (engine === "Stockfish" && play && !navigator.connection?.saveData)
+      warmOpponent();
   }, [engine, play]);
   effect(() => {
     document.documentElement.dataset.mode = night ? "dark" : "light";
@@ -468,6 +549,14 @@ function App() {
         .catch(() => say("Could not load puzzles. Please reload."));
   }, [puzzle]);
   effect(() => {
+    if (puzzle && pool.length && !task && shared.current.has("puzzle")) {
+      const item = pool.find((a) => a[4] === shared.current.get("puzzle"));
+      shared.current.delete("puzzle");
+      if (item) {
+        nextPuzzle(theme, rating, false, item);
+        return;
+      }
+    }
     if (puzzle && pool.length && !task)
       nextPuzzle(
         theme === "My mistakes" && !personal.length ? "All themes" : theme,
@@ -506,6 +595,7 @@ function App() {
     bank.current = {};
     timed.current = [];
     flag(false);
+    drawMessage("");
     bounce(null);
     pre("");
     count(0);
@@ -513,6 +603,7 @@ function App() {
   }
   function navigate(name, confirmed = false) {
     expand(false);
+    launch(null);
     if (name === tab) {
       if (tab === "Courses") reset();
       show("");
@@ -534,11 +625,19 @@ function App() {
       window.history.pushState(null, "", "#" + name.toLowerCase());
     show("");
   }
-  function begin(event) {
-    const c =
-      color === "random" ? (event && Math.random() < 0.5 ? "b" : "w") : color;
+  function begin(event, swap = false) {
+    const c = swap
+      ? opposite(side)
+      : color === "random"
+        ? event && Math.random() < 0.5
+          ? "b"
+          : "w"
+        : color;
     id.current = Date.now();
-    reset(initial, c);
+    const opening = new Chess();
+    if (pickedOpening)
+      for (const san of pickedOpening.split(" ")) opening.move(san);
+    reset(active ? base : opening.fen(), c);
     stamp.current = Date.now();
     bank.current = { w: time * 60, b: time * 60 };
     clock(bank.current);
@@ -551,6 +650,7 @@ function App() {
   }
   function commit(m) {
     if ((active || setup) && time) {
+      if (paused.current) stamp.current = Date.now();
       const now = Date.now(),
         remaining = nextClock(bank.current[turn], stamp.current, inc, now);
       if (!remaining) {
@@ -569,31 +669,90 @@ function App() {
     record([...moves.slice(0, cursor), a.lan]);
     seek(cursor + 1);
   }
-  function move(m) {
+  function move(m, approved = false) {
     petSaher(0);
     if (!enabled) return;
+    if (active && caution && !approved) {
+      const g = new Chess(game.fen());
+      g.move(m);
+      if (!g.isGameOver()) {
+        setChecking(true);
+        say("Checking for blunders…");
+        const engine = judge.current;
+        engine.search(game.fen(), 10, 20, 1, 210, (_, lines) => {
+          const best = lines[0];
+          if (!best || best.moves[0] === m) {
+            setChecking(false);
+            commit(m);
+            return;
+          }
+          engine.search(g.fen(), 10, 20, 1, 210, (_, replies) => {
+            setChecking(false);
+            if (best.cp + replies[0]?.cp >= 160) {
+              propose(m);
+              say(
+                "That move may lose ground. Check their reply before you commit.",
+              );
+              show("Blunder check");
+            } else commit(m);
+          });
+        });
+        return;
+      }
+    }
     if (setup) begin();
     if (task && !task.drill) {
       let a = new Chess(game.fen()).move(m);
       if (
+        !approved &&
         a.lan !== task.line[cursor] &&
         !(puzzle && a.san.endsWith("#") && cursor === task.line.length - 1)
       ) {
-        miss();
-        bounce(a);
-        count((n) => n + 1);
-        if (sound) soundMove(a, true);
-        say(
-          puzzle
-            ? a.san +
-                "? " +
-                oops[(attempts + cursor + (task.level ?? 0)) % oops.length] +
-                " " +
-                (attempts > 0
-                  ? "Tap Hint to narrow it down."
-                  : nudge(game, cursor + attempts + 1))
-            : explainAlternative(a, task, cursor),
-        );
+        const after = new Chess(a.after);
+        function reject(reply) {
+          miss();
+          bounce(a);
+          count((n) => n + 1);
+          if (sound) soundMove(a, true);
+          const response = reply ? new Chess(a.after).move(reply) : null;
+          say(
+            puzzle
+              ? a.san +
+                  "? " +
+                  oops[(attempts + cursor + (task.level ?? 0)) % oops.length] +
+                  " " +
+                  (response
+                    ? "They can reply " +
+                      response.san +
+                      (response.captured
+                        ? " and take your " + pieceName[response.captured] + "."
+                        : ".")
+                    : after.isDraw()
+                      ? "That ends in a draw."
+                      : nudge(game, cursor + 1))
+              : explainAlternative(a, task, cursor),
+          );
+        }
+        if (!puzzle) {
+          reject();
+          return;
+        }
+        function decide(cp, reply) {
+          setChecking(false);
+          if (task.personal && withinTolerance(task.baseline, cp))
+            move(m, true);
+          else if (task.personal && cp == null)
+            say("I couldn’t check that move. Try again.");
+          else reject(reply);
+        }
+        if (after.isGameOver()) decide(after.isCheckmate() ? -10000 : 0);
+        else {
+          setChecking(true);
+          say("Checking their reply…");
+          judge.current.search(a.after, 11, 20, 1, 300, (_, lines) =>
+            decide(lines[0]?.cp, lines[0]?.moves[0]),
+          );
+        }
         return;
       }
       if (cursor + 1 === task.line.length) {
@@ -616,6 +775,7 @@ function App() {
     commit(m);
   }
   useTurns({
+    waiting,
     active,
     time,
     end,
@@ -680,6 +840,7 @@ function App() {
           ? "Thinking…"
           : "Get a hint";
   function hintMe() {
+    if (checking) return;
     petSaher(0);
     if (hint.length === 2) {
       arrow(suggestion);
@@ -737,29 +898,41 @@ function App() {
         )}
         {active && !outcome && turn === c && <i className="dot" />}
         {c === (flip ? "b" : "w") && <PlanTools plan={plan} />}
-        <div className={"clock " + (active && turn === c ? "running" : "")}>
-          {training ? (
-            <small>
-              {puzzle
-                ? me
-                  ? "You"
-                  : task?.personal
-                    ? "Review"
-                    : (task?.level ?? "…")
-                : me
-                  ? "You"
-                  : task?.drill
-                    ? "Engine"
-                    : "Lesson"}
-            </small>
-          ) : time && play ? (
-            Math.floor(seconds / 60) +
-            ":" +
-            String(seconds % 60).padStart(2, "0")
-          ) : (
-            <Unlimited />
-          )}
-        </div>
+        {setup && me ? (
+          <button
+            className="openingButton"
+            title="Choose opening"
+            aria-label="Choose opening"
+            onClick={() => show("Opening")}
+          >
+            <BookOpen />
+            {pickedOpening ? "Custom" : "Opening"}
+          </button>
+        ) : (
+          <div className={"clock " + (active && turn === c ? "running" : "")}>
+            {training ? (
+              <small>
+                {puzzle
+                  ? me
+                    ? "You"
+                    : task?.personal
+                      ? "Review"
+                      : (task?.level ?? "…")
+                  : me
+                    ? "You"
+                    : task?.drill
+                      ? "Engine"
+                      : "Lesson"}
+              </small>
+            ) : time && play ? (
+              Math.floor(seconds / 60) +
+              ":" +
+              String(seconds % 60).padStart(2, "0")
+            ) : (
+              <Unlimited />
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -905,7 +1078,12 @@ function App() {
             </Icon>
           )}
         </div>
-        {!over && !end && (coach || (active && !past)) && (
+        {waiting && (
+          <button className="primary" onClick={() => setEngine("Stockfish")}>
+            Play Stockfish now
+          </button>
+        )}
+        {!waiting && !over && !end && (coach || (active && !past)) && (
           <button
             className="primary"
             disabled={thinking || (active && !enabled)}
@@ -946,6 +1124,28 @@ function App() {
           >
             <ChartNoAxesCombined />
             Review game
+          </button>
+        )}
+        <Share game={game} />
+        {active && !past && !outcome && turn === side && (
+          <button
+            className="offer"
+            onClick={() => {
+              const score = grades[cursor - 1]?.score;
+              if (
+                cursor >= 16 &&
+                Number.isFinite(score) &&
+                (side === "w" ? score : -score) >= -35
+              ) {
+                drawMessage("Draw by agreement");
+                finish("Draw");
+              } else
+                say(
+                  "Draw declined. I need an evaluated position after move eight and a reason to stop playing.",
+                );
+            }}
+          >
+            Offer draw
           </button>
         )}
         {coach && (
@@ -1086,8 +1286,11 @@ function App() {
           coords={coords}
           close={() => openReport(null)}
         />
+      ) : lab ? (
+        <Training session={lab} lesson={lesson} close={() => launch(null)} />
       ) : tab === "Courses" && !task ? (
         <Catalog
+          launch={launch}
           libraryState={libraryState}
           {...{
             lesson,
@@ -1176,28 +1379,31 @@ function App() {
               ) : !training ? (
                 historyPanel
               ) : puzzle ? (
-                <PuzzlePanel
-                  {...{
-                    rating,
-                    theme,
-                    filter,
-                    nextPuzzle,
-                    task,
-                    solved,
-                    side,
-                    history,
-                    auto,
-                    hintMe,
-                    hint,
-                    hintLabel,
-                    missed,
-                    due,
-                    personal,
-                    today,
-                    session,
-                    failed,
-                  }}
-                />
+                <>
+                  <PuzzlePanel
+                    {...{
+                      rating,
+                      theme,
+                      filter,
+                      nextPuzzle,
+                      task,
+                      solved,
+                      side,
+                      history,
+                      auto,
+                      hintMe,
+                      hint,
+                      hintLabel,
+                      missed,
+                      due,
+                      personal,
+                      today,
+                      session,
+                      failed,
+                    }}
+                  />
+                  <Share game={game} task={task} />
+                </>
               ) : task ? (
                 <Lesson
                   {...{
@@ -1311,7 +1517,49 @@ function App() {
                 <X />
               </Icon>
             </div>
-            {modal === "Choose opponent" ? (
+            {modal === "Opening" ? (
+              <>
+                <p>Choose a position to start your game.</p>
+                <select
+                  aria-label="Starting opening"
+                  value={pickedOpening}
+                  onChange={(e) => chooseOpening(e.target.value)}
+                >
+                  <option value="">Starting position</option>
+                  {Object.entries(book)
+                    .filter(([path]) => path.split(" ").length <= 8)
+                    .map(([path, [code, title]]) => (
+                      <option value={path} key={path}>
+                        {code} · {title}
+                      </option>
+                    ))}
+                </select>
+                <b>{pickedOpening}</b>
+                <button className="primary" onClick={() => show("")}>
+                  Done
+                </button>
+              </>
+            ) : modal === "Blunder check" ? (
+              <>
+                <p>Stockfish sees a stronger reply. Try another move?</p>
+                <button
+                  onClick={() => {
+                    show("");
+                    say("Look for checks and loose pieces.");
+                  }}
+                >
+                  Reconsider
+                </button>
+                <button
+                  onClick={() => {
+                    show("");
+                    if (!outcome && proposal) commit(proposal);
+                  }}
+                >
+                  Play anyway
+                </button>
+              </>
+            ) : modal === "Choose opponent" ? (
               <div className="roster">
                 {names.map((name, i) => {
                   const target = i * 50 + 200;
@@ -1400,10 +1648,13 @@ function App() {
                     Review game <ArrowRight />
                   </button>
                 )}
-                <div className="seg">
+                <div className="rematches">
                   <button onClick={() => begin(true)}>
                     <RotateCcw />
                     Rematch
+                  </button>
+                  <button onClick={() => begin(true, true)}>
+                    Swap colours & replay
                   </button>
                   <button onClick={() => reset()}>New game</button>
                 </div>
@@ -1412,6 +1663,7 @@ function App() {
               <p>Finish this timed game to review saved games.</p>
             ) : modal === "Saved games" ? (
               <SavedGames
+                book={book}
                 {...{
                   games,
                   listGames,
@@ -1428,22 +1680,33 @@ function App() {
                 }}
               />
             ) : modal === "Settings" ? (
-              <Preferences
-                {...{
-                  palette,
-                  setPalette,
-                  setName,
-                  choosePieces,
-                  meter,
-                  toggleMeter,
-                  coords,
-                  setCoords,
-                  depth,
-                  setDepth,
-                  lines,
-                  setLines,
-                }}
-              />
+              <>
+                <Storage />
+                <label>
+                  Check for blunders before moving
+                  <input
+                    type="checkbox"
+                    checked={caution}
+                    onChange={() => toggleCaution(!caution)}
+                  />
+                </label>
+                <Preferences
+                  {...{
+                    palette,
+                    setPalette,
+                    setName,
+                    choosePieces,
+                    meter,
+                    toggleMeter,
+                    coords,
+                    setCoords,
+                    depth,
+                    setDepth,
+                    lines,
+                    setLines,
+                  }}
+                />
+              </>
             ) : modal === "Position" ? (
               <>
                 <textarea
@@ -1489,6 +1752,7 @@ function App() {
               </>
             ) : (
               <>
+                <Account />
                 <Rating
                   label="Puzzle rating"
                   value={rating}
@@ -1501,7 +1765,7 @@ function App() {
                   {done.length} of {courses.length} lessons complete
                 </p>
                 <p>{seen.length} puzzles solved</p>
-                <small>Saved on this browser</small>
+                <small>Training settings are saved on this browser.</small>
               </>
             )}
           </div>

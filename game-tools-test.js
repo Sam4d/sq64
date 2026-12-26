@@ -41,13 +41,13 @@ try {
   await p.goto(process.env.URL);
   const btn = (name) => p.getByRole("button", { name, exact: true }).first();
   await btn("Games").tap();
-  await p.locator("summary").tap();
+  await p.getByText("Import by username", { exact: true }).tap();
   for (const [site, user] of [
     ["Lichess", "thibault"],
     ["Chess.com", "hikaru"],
   ]) {
     await p.locator(".importer select").selectOption(site);
-    await p.locator(".importer input").fill(user);
+    await p.locator(".importer input[name=player]").fill(user);
     await btn("Import last 5 games").tap();
     await p.waitForFunction(
       () => !document.querySelector(".importer button").disabled,

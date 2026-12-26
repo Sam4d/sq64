@@ -1,6 +1,7 @@
 // Keep the upstream hosts fixed. Only public games are requested.
 export default async function games(req, res) {
   const { user, site } = req.query;
+  const limit = Math.max(1, Math.min(50, parseInt(req.query.limit) || 5));
   if (
     !/^[\w-]{1,32}$/.test(user || "") ||
     !["Lichess", "Chess.com"].includes(site)
@@ -25,7 +26,11 @@ export default async function games(req, res) {
     let entries = [];
     if (site === "Lichess") {
       const text = await get(
-        "https://lichess.org/api/games/user/" + user + "?max=5&clocks=false",
+        "https://lichess.org/api/games/user/" +
+          user +
+          "?max=" +
+          limit +
+          "&clocks=false",
       );
       entries = text
         .trim()
@@ -40,13 +45,13 @@ export default async function games(req, res) {
       if (latest)
         entries = (await get(root + latest, true)).games
           .filter((g) => g.rules === "chess" && g.pgn)
-          .slice(-5)
+          .slice(-limit)
           .reverse()
           .map((g) => g.pgn);
     }
     res.setHeader("Cache-Control", "public, s-maxage=300");
-    res.status(200).json(entries);
+    return res.status(200).json(entries);
   } catch {
-    res.status(502).json({ error: "Public games unavailable" });
+    return res.status(502).json({ error: "Public games unavailable" });
   }
 }

@@ -25,7 +25,7 @@ import { useGrades, grades, stats, timeline } from "./analysis";
 import { catName } from "./Opponent";
 import Saher from "./Saher";
 import { usePerformance } from "./performance";
-import { Engine } from "./engine";
+import { Engine, withinTolerance } from "./engine";
 import { cacheReview } from "./archive";
 export function Trends({ games }) {
   const mine = games.flatMap((g) =>
@@ -210,7 +210,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
       say(
         cp == null
           ? "Couldn’t check that one. Try again."
-          : -cp >= r.baseline - 35
+          : withinTolerance(r.baseline, cp)
             ? "Correct! " +
               a.san +
               " works too. The engine’s first choice was " +

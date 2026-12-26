@@ -63,6 +63,7 @@ try {
   const lower = await value("rating");
   assert(lower < rating);
   const [id] = await value("missed");
+  const originalSchedule = (await value("schedule"))[id];
   const [fen, line] = JSON.parse(readFileSync("public/puzzles.json")).find(
     (row) => row[4] === id,
   );
@@ -81,6 +82,7 @@ try {
   assert.equal((await value("missed")).length, 2);
   await page.getByText(/Retry missed puzzles/).tap();
   assert.equal((await value("missed")).at(-1), id);
+  assert.deepEqual((await value("schedule"))[id], originalSchedule);
   await click("Coach");
   await page.getByText(/Analysis board/).tap();
   await move("e2e4");

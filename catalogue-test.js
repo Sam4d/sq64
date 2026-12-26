@@ -36,7 +36,7 @@ try {
       list.map((icon) => [...icon.children].map((el) => el.src).join(" ")),
     );
   assert.equal(new Set(icons).size, icons.length);
-  assert.equal(icons.length, courses.length + 8);
+  assert.equal(icons.length, courses.length + 11);
   assert.equal(order.length, new Set(order).size);
   await page.evaluate(() => document.fonts.ready);
   await shot("catshelf");
@@ -47,22 +47,23 @@ try {
     tracks.at(-1)[2].length,
   );
   await click("The opera finish");
-  await page.waitForSelector(".saher .speak");
+  await page.waitForSelector(".saher .rendered");
   const face = page.locator(".saher .cat");
   await page.waitForTimeout(420);
   await shot("catcoach");
-  const animations = await face.evaluate((el) =>
-    el.getAnimations({ subtree: true }).map((a) => a.animationName),
-  );
+  const sprite = face.locator("img");
+  await sprite.evaluate((e) => e.decode());
+  const frame = await sprite.screenshot();
+  await page.waitForTimeout(320);
   assert(
-    animations.includes("saherTalk") &&
-      animations.includes("saherBlink") &&
-      animations.includes("saherWave"),
+    !(await sprite.screenshot()).equals(frame),
+    "Saher must move between frames",
   );
   const advice = await page.locator(".saher p").innerText();
   await click("Ask Saher for a tip");
   assert.notEqual(await page.locator(".saher p").innerText(), advice);
   await page.waitForTimeout(550);
+  assert.match(await sprite.getAttribute("src"), /smug/);
   await shot("catpet");
   await click("All courses");
   assert.equal(
@@ -85,6 +86,7 @@ try {
       .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
+  await page.waitForSelector('.daily .cat img[src$="still.webp"]');
   assert.deepEqual(errors, []);
   console.log(
     icons.length,

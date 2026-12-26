@@ -67,12 +67,12 @@ export function restore(tab) {
       !Array.isArray(s.timed)
     )
       return null;
-    const g = new Chess();
+    const g = new Chess(s.base);
     for (const m of s.moves) g.move(m);
     if (s.time) {
       const t = g.turn();
       if (!Number.isFinite(s.bank.w) || !Number.isFinite(s.bank.b)) return null;
-      s.bank[t] = timeLeft(s.bank[t], s.stamp);
+      if (!s.paused || t === s.side) s.bank[t] = timeLeft(s.bank[t], s.stamp);
     }
     return s;
   } catch {

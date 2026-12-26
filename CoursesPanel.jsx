@@ -1,3 +1,6 @@
+import Lines from "./Repertoire";
+import { TrainingLinks } from "./Training";
+import { Charts } from "./Extra";
 import React, { useState, useMemo } from "react";
 import Saher from "./Saher";
 import { Chess } from "chess.js";
@@ -55,7 +58,25 @@ export function CourseIcon({ id }) {
 const drills = [
   ["Queen vs king", "8/6k1/8/8/8/8/3K4/4Q3 w - - 0 1"],
   ["Rook vs king", "8/5k2/8/8/8/8/2K5/7R w - - 0 1"],
-  ["King and pawn", "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1"],
+  ["King and pawn", "4k3/8/4K3/8/4P3/8/8/8 w - - 0 1"],
+  [
+    "Lucena · Build a bridge",
+    "2K5/2P1k3/8/8/8/8/3R4/r7 w - - 0 1",
+    false,
+    "Cut off the king. Bring your rook to the fourth rank to shelter your king from checks.",
+  ],
+  [
+    "Philidor · Hold the draw",
+    "4k3/8/r7/4K3/4P3/8/8/7R b - - 0 1",
+    true,
+    "Keep your rook on the sixth rank until the pawn advances. Then check from behind.",
+  ],
+  [
+    "Rook pawn · Hold the draw",
+    "7k/8/6K1/7P/8/8/8/8 b - - 0 1",
+    true,
+    "Stay close to the promotion corner. Face the other king and watch for stalemate.",
+  ],
   ["Two rooks", "8/8/3k4/8/8/5K2/8/R6R w - - 0 1"],
 ];
 const defaults = [
@@ -134,6 +155,7 @@ export function explainAlternative(a, task, i) {
   );
 }
 export function Catalog({
+  launch,
   lesson,
   done,
   games,
@@ -175,9 +197,9 @@ export function Catalog({
     ])
     .filter((t) => t[2].length);
   const sequence = groups.flatMap((t) => t[2]);
-  const open = (i) => {
+  const open = (i, seq = sequence) => {
     rememberList();
-    lesson(i, sequence);
+    lesson(i, seq);
   };
   function choose(section) {
     pick(section);
@@ -235,6 +257,7 @@ export function Catalog({
           </span>
           <ArrowRight />
         </button>
+        <TrainingLinks {...{ launch, lesson, done }} />
         <div className="quickLinks">
           <button
             aria-pressed={section === "Repertoire"}
@@ -369,57 +392,28 @@ export function Catalog({
                 </button>
               ))}
             </div>
-            <details>
-              <summary>Add your own line</summary>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = new FormData(e.target);
-                  const entry = [
-                    form.get("color"),
-                    form.get("name").replaceAll("|", ""),
-                    form.get("moves"),
-                  ].join("|");
-                  try {
-                    parse(entry);
-                    saveLines([...new Set([...repertoire, entry])]);
-                    e.target.reset();
-                    warn("Line saved.");
-                  } catch {
-                    warn("Use legal moves without numbers, like e4 e5 Nf3.");
-                  }
-                }}
-              >
-                <input name="name" placeholder="Line name" required />
-                <select name="color">
-                  <option value="w">White</option>
-                  <option value="b">Black</option>
-                </select>
-                <input name="moves" placeholder="e4 e5 Nf3 Nc6 Bc4" required />
-                <button>
-                  <Plus />
-                  Save line
-                </button>
-              </form>
-              {error}
-            </details>
+            <Lines {...{ defaults, repertoire, saveLines, games }} />
+            {error && <p>{error}</p>}
           </div>
         )}
         {showDrills && (
           <div>
             <h2>Play out an endgame</h2>
             <div className="tilegrid">
-              {gamesList.map(([name, f]) => (
+              {gamesList.map(([name, f, hold, tip]) => (
                 <button
                   key={name}
                   onClick={() => {
                     rememberList();
-                    reset(f, "w", {
+                    reset(f, f.split(" ")[1], {
+                      hold,
                       name,
                       line: [],
                       icon: 92 + drills.findIndex((d) => d[0] === name),
                       drill: true,
-                      note: "Finish with checkmate against Stockfish. Careful, stalemate is a draw.",
+                      note:
+                        tip ||
+                        "Finish with checkmate against Stockfish. Careful, stalemate is a draw.",
                     });
                   }}
                 >
@@ -428,7 +422,9 @@ export function Catalog({
                   />
                   <span>
                     {name}
-                    <small>Against Stockfish</small>
+                    <small>
+                      {hold ? "Hold a draw" : "Win"} against Stockfish
+                    </small>
                   </span>
                   <ChevronRight />
                 </button>
@@ -437,14 +433,35 @@ export function Catalog({
           </div>
         )}
         <div className="report">
+          <Charts report={report} />
           <h2>Weakness report</h2>
           <p>From {report.count} graded moves in saved games</p>
-          {report.rows.map(([label, n, tip]) => (
+          {report.rows.map(([label, n, tip], i) => (
             <div key={label}>
               <b>
                 {n} · {label}
               </b>
               <small>{tip}</small>
+              <button
+                onClick={() => {
+                  const list = report.events[i]
+                    .filter((e) => e.move)
+                    .map((e) => ({
+                      ...e,
+                      answer: e.move,
+                      note:
+                        "This was the stronger option in your game against " +
+                        e.name +
+                        ".",
+                    }));
+                  if (list.length)
+                    launch({ mode: 7, custom: list, name: label });
+                  else if (i === 2) launch({ mode: 5 });
+                  else open(i === 0 ? 48 : 10, [i === 0 ? 48 : 10]);
+                }}
+              >
+                Practice {label.toLowerCase()}
+              </button>
             </div>
           ))}
         </div>
@@ -476,7 +493,10 @@ export function Lesson({
         <h2>{task.name}</h2>
       </div>
       {task.drill && outcome ? (
-        <b>{outcome}</b>
+        <b>
+          {solved ? "Goal reached · " : "Try again · "}
+          {outcome}
+        </b>
       ) : solved ? (
         <button
           className="primary"

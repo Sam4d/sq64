@@ -29,7 +29,7 @@ async function load() {
   return model;
 }
 self.onmessage = async ({
-  data: { id, elo, rating, board, turn, moves, warm, observed },
+  data: { id, elo, rating, board, turn, moves, style, warm, observed },
 }) => {
   try {
     session ??= load();
@@ -83,7 +83,7 @@ self.onmessage = async ({
       return;
     }
     const weights = policy(
-      moves.map((m) => logit(m, 0)),
+      moves.map((m) => logit(m, 0) + (style?.[m] || 0)),
       temperature(elo),
     );
     let x = Math.random();

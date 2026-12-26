@@ -22,10 +22,12 @@ try {
     for (const s of [m.slice(0, 2), m.slice(2, 4)])
       await p.locator('.square[aria-label^="' + s + '"]').tap();
   };
+  await p.getByLabel("Time control").selectOption("1+0");
   await move("e2e4");
   await move("g1f3");
   assert.equal(await p.locator(".queued").count(), 2);
   await p.waitForTimeout(1100);
+  assert.equal(await p.locator(".clock").first().innerText(), "1:00");
   assert.equal(await p.locator(".moves button").count(), 1);
   await p.waitForSelector(".moves button:nth-child(3)");
   assert.match(

@@ -1,3 +1,4 @@
+import { preferences } from "./styles.js";
 import { stockSettings, novicePick } from "./strength.js";
 let maia,
   pending = new Map(),
@@ -56,6 +57,7 @@ export function human(game, elo, rating, observed) {
       elo,
       rating,
       observed,
+      style: observed ? null : preferences(game, elo),
       board: game.board().flat(),
       turn: game.turn(),
       moves: game.moves({ verbose: true }).map((m) => m.lan),
@@ -145,9 +147,23 @@ export function playStock(game, depth, elo, callback, random = Math.random) {
     game.fen(),
     config.depth,
     20,
-    1,
+    3,
     240,
-    callback,
+    (best, lines) => {
+      const top = lines[0];
+      if (!best || !top || best !== top.moves[0]) return callback(best);
+      const prefs = preferences(game, elo);
+      const score = (a) => a.cp + 35 * (prefs[a.moves[0]] || 0);
+      const choice = lines
+        .filter(Boolean)
+        .sort((a, b) => score(b) - score(a))[0];
+      callback(choice.moves[0]);
+    },
     config.native,
   );
 }
+
+export const withinTolerance = (baseline, reply) =>
+  Number.isFinite(reply) &&
+  Number.isFinite(baseline) &&
+  -reply >= baseline - 35;

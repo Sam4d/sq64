@@ -324,3 +324,286 @@ main.library {
     height: 43px;
   }
 }
+.toolStack,
+.modeList,
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+.toolStack label {
+  display: grid;
+  gap: 8px;
+}
+.toolStack input,
+.back input,
+.lab input {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--raised);
+  padding: 10px;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 16px;
+}
+.academy summary {
+  color: var(--accent);
+}
+.modeList {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.modeList button,
+.lab button:not(.square),
+.report button,
+.toolStack button {
+  min-height: 42px;
+  background: var(--raised);
+  border-radius: 10px;
+}
+.lab button.primary {
+  background: var(--action);
+}
+.lab {
+  width: min(100%, 540px);
+  margin: 16px auto;
+  gap: 12px;
+  padding-bottom: 36px;
+}
+.lab .cat {
+  width: 52px;
+  height: 52px;
+}
+.spaceBoard {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+}
+.spaceBoard button:not(.square) {
+  padding: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: var(--light);
+}
+.spaceBoard button.deep:not(.square) {
+  background: var(--dark);
+}
+.spaceBoard button:hover:not(.square) {
+  background: var(--accent);
+}
+.practiceBoard {
+  width: 100%;
+  min-width: 0;
+}
+.veil .piece,
+.veil .square i {
+  visibility: hidden;
+}
+.veil .square.recent {
+  box-shadow: none;
+}
+.trendLine {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 12px 0;
+}
+.trendLine svg {
+  width: 100%;
+  max-height: 85px;
+  grid-column: 1/-1;
+  color: var(--accent);
+}
+.setup .openPick {
+  grid-column: 1/-1;
+  min-width: 0;
+  padding: 10px;
+}
+.openPick select {
+  max-width: 100%;
+  margin-top: 9px;
+}
+.back .saved {
+  min-height: 110px;
+}
+@media (max-width: 600px) {
+  .lab {
+    margin-top: 4px;
+  }
+  .lab .cat {
+    width: 42px;
+    height: 42px;
+  }
+  .lab h2 {
+    font-size: 20px;
+  }
+  .back .toolStack {
+    gap: 8px;
+  }
+}
+.back .accountLobby {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.accountLobby form {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.accountLobby input {
+  flex: 1;
+  min-width: 0;
+}
+.accountLobby .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.accountLobby .row b {
+  overflow-wrap: anywhere;
+}
+.back .panel:has(.friendMatch) {
+  width: min(96vw, 610px);
+  padding: 12px;
+  max-height: 96dvh;
+}
+.friendMatch .board {
+  width: min(100%, 61dvh);
+  margin: auto;
+}
+.back .friendMatch .square {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.player .openingButton {
+  margin-left: 6px;
+  background: var(--raised);
+  height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+.openingButton svg {
+  width: 17px;
+}
+.playing .panel > .offer,
+.playing .panel > .shareAction {
+  grid-column: span 1;
+  min-height: 41px;
+  background: var(--raised);
+  padding: 0 6px;
+}
+.playing .panel > .secondary:has(+ .shareAction):not(.secondary + .secondary),
+.playing .panel > .shareAction:last-child {
+  grid-column: 1/-1;
+}
+.rematches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rematches button {
+  flex: 1 1 120px;
+}
+.player .planTools {
+  gap: 5px;
+}
+.saher .model {
+  margin-right: 1px;
+}
+.practiceBoard > .board .piece,
+.board > .piece {
+  will-change: auto;
+}
+.board > .piece.held {
+  will-change: transform;
+}
+.academy[open] summary {
+  padding-bottom: 6px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .player .openingButton {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 7px;
+    margin-left: 0;
+    height: 33px;
+  }
+  .training .panel:has(.puzzleLevel) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .training .panel:has(.puzzleLevel) > * {
+    grid-column: 1/-1;
+  }
+  .training .panel:has(.puzzleLevel) .puzzleLevel {
+    grid-row: 1;
+  }
+  .training .panel:has(.puzzleLevel) .practiceBtns {
+    grid-row: 2;
+  }
+  .training .panel:has(.puzzleLevel) .puzzleTitle {
+    grid-row: 3;
+    grid-column: 1;
+    flex-wrap: wrap;
+  }
+  .training .panel:has(.puzzleLevel) .puzzleTitle h2 {
+    font-size: 14px;
+  }
+  .training .panel:has(.puzzleLevel) .puzzleTitle strong {
+    font-size: 12px;
+  }
+  .training .panel:has(.puzzleLevel) .select {
+    grid-row: 3;
+    grid-column: 2;
+  }
+  .training .panel:has(.puzzleLevel) select {
+    font-size: 13px;
+    min-height: 39px;
+  }
+  .playing .panel > .secondary,
+  .playing .panel > .offer,
+  .playing .panel > .shareAction {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .playing .panel .muted {
+    font-size: 12px;
+  }
+  .playing .panel .moves {
+    order: 0;
+  }
+  .playing .panel .controls button,
+  .practiceBtns button {
+    touch-action: manipulation;
+  }
+  .saher p {
+    font-size: 13px;
+  }
+  .training .panel:has(.lessonHeading) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .training .panel:has(.lessonHeading) > button:first-child,
+  .training .lessonHeading {
+    grid-column: 1/-1;
+  }
+  .training .lessonHeading {
+    grid-row: 1;
+  }
+  .training .panel:has(.lessonHeading) > button:first-child {
+    grid-row: 3;
+  }
+}
+@media (max-width: 365px) {
+  .player .openingButton svg {
+    display: none;
+  }
+  .playing .panel > .shareAction svg {
+    display: none;
+  }
+}

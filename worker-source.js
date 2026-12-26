@@ -1,17 +1,19 @@
-self.addEventListener("install", (event) =>
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(version);
-      // Limit concurrent transfers on phones. Never replace the working offline copy on failure.
-      for (let i = 0; i < paths.length; i += 6)
-        await cache.addAll(
-          paths
-            .slice(i, i + 6)
-            .map((url) => new Request(url, { cache: "reload" })),
-        );
-    })(),
+const core = paths.filter((p) =>
+  /^\/(index.html|app.webmanifest|mark.svg|icon-192.png|saher\/still.webp|flat\/|assets\/(index-|inter-latin-wght))/.test(
+    p,
   ),
 );
+async function store(list) {
+  const cache = await caches.open(version);
+  for (let i = 0; i < list.length; i += 4)
+    await Promise.all(
+      list.slice(i, i + 4).map(async (path) => {
+        if (!(await cache.match(path)))
+          await cache.add(new Request(path, { cache: "reload" }));
+      }),
+    );
+}
+self.addEventListener("install", (event) => event.waitUntil(store(core)));
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
@@ -22,6 +24,15 @@ self.addEventListener("activate", (event) =>
     })(),
   ),
 );
+self.addEventListener("message", (event) => {
+  if (event.data === "offline")
+    event.waitUntil(
+      store(paths).then(
+        () => event.ports[0].postMessage(true),
+        () => event.ports[0].postMessage(false),
+      ),
+    );
+});
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (
@@ -33,8 +44,20 @@ self.addEventListener("fetch", (event) => {
   const path = url.pathname === "/" ? "/index.html" : url.pathname;
   if (!paths.includes(path)) return;
   event.respondWith(
-    caches
-      .open(version)
-      .then(async (cache) => (await cache.match(path)) || fetch(event.request)),
+    (async () => {
+      const cache = await caches.open(version);
+      if (event.request.mode === "navigate") {
+        try {
+          const live = await fetch(event.request);
+          if (live.ok) return live;
+        } catch {}
+      }
+      const cached = await cache.match(path);
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response.status === 200)
+        await cache.put(path, response.clone()).catch(() => {});
+      return response;
+    })(),
   );
 });

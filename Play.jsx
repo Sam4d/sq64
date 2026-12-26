@@ -1,3 +1,4 @@
+import { catStyle } from "./styles.js";
 import React from "react";
 import {
   Settings2,
@@ -11,6 +12,9 @@ import {
 import { Opponent, catName } from "./Opponent";
 import { Icon, Select, Rating } from "./Settings";
 export function PlaySetup({
+  book,
+  pickedOpening,
+  chooseOpening,
   coached,
   show,
   engine,
@@ -64,7 +68,7 @@ export function PlaySetup({
           <Opponent elo={elo} />
           <div>
             <small>
-              Opponent <ChevronDown />
+              {catStyle(elo)} <ChevronDown />
             </small>
             <b>{catName(elo)}</b>
           </div>
@@ -162,6 +166,7 @@ import { useEffect as effect } from "react";
 import { timeLeft } from "./rules";
 import { playStock, human } from "./engine";
 export function useTurns({
+  waiting,
   active,
   time,
   end,
@@ -192,7 +197,7 @@ export function useTurns({
   warn,
 }) {
   effect(() => {
-    if (!active || !time || end || over) return;
+    if (!active || !time || end || over || waiting) return;
     function tick() {
       const rest = timeLeft(bank.current[turn], stamp.current);
       clock({ ...bank.current, [turn]: rest });
@@ -201,7 +206,7 @@ export function useTurns({
     tick();
     const timer = setInterval(tick, 150);
     return () => clearInterval(timer);
-  }, [active, time, turn, end, over, game]);
+  }, [active, time, turn, end, over, game, waiting]);
   effect(() => {
     if (!premove || turn !== side || !active || outcome) return;
     pre("");
@@ -258,5 +263,5 @@ export function useTurns({
       clearTimeout(timer);
       stop?.();
     };
-  }, [game, active, outcome, auto]);
+  }, [game, active, outcome, auto, engine]);
 }

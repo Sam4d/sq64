@@ -7,7 +7,9 @@ const paths = readdirSync("dist", { recursive: true, withFileTypes: true })
   .sort();
 const hash = createHash("sha256");
 for (const path of paths) hash.update(path).update(readFileSync("dist" + path));
-const version = "sq64-" + hash.digest("hex").slice(0, 14);
+const version =
+  "sq64-" +
+  hash.update(readFileSync("worker-source.js")).digest("hex").slice(0, 14);
 writeFileSync(
   "dist/sw.js",
   "const version=" +

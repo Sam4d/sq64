@@ -17,6 +17,7 @@ export function personalPuzzles(games) {
           null,
           r.label + " · " + g.opponent,
           "game-" + g.id + "-" + i,
+          r.baseline,
         ]);
       board.move(r.lan);
     }
@@ -62,7 +63,7 @@ export function PuzzlePanel({
 }) {
   return (
     <>
-      <div className="row">
+      <div className="row puzzleTitle">
         <h2>
           {session
             ? today.length >= 3
@@ -165,7 +166,11 @@ export function puzzlePicker({
   seen,
   reset,
 }) {
-  function nextPuzzle(t = theme, r = rating, retry = false) {
+  function nextPuzzle(t = theme, r = rating, retry = false, shared) {
+    if (shared) {
+      loadPuzzle(shared);
+      return;
+    }
     let choices =
       t === "My mistakes"
         ? personal
@@ -177,11 +182,6 @@ export function puzzlePicker({
         .filter(Boolean);
       const item = next.find((a) => a[4] !== task?.id) || (retry && next[0]);
       if (item) {
-        if (!retry || due.includes(item[4]))
-          scheduleSet({
-            ...schedule,
-            [item[4]]: { ...schedule[item[4]], due: Date.now() + 86400000 },
-          });
         if (missed.includes(item[4]))
           review([...missed.filter((id) => id !== item[4]), item[4]]);
         loadPuzzle(item);
@@ -197,10 +197,10 @@ export function puzzlePicker({
       .sort((a, b) => a[0] - b[0])[0][1];
     loadPuzzle(item);
   }
-  function loadPuzzle([f, m, level, tags, id]) {
+  function loadPuzzle([f, m, level, tags, id, baseline]) {
     if (level === null) {
       const g = new Chess(f);
-      reset(f, g.turn(), { line: [m], id, tags, personal: true });
+      reset(f, g.turn(), { line: [m], id, tags, baseline, personal: true });
       return;
     }
     let [first, ...line] = m.split(" "),

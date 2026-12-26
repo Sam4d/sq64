@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node test.js",
     "build": "vite build && node offline.js",
-    "dev": "vite"
+    "dev": "vite",
+    "render:saher": "node art/render.js"
   },
   "keywords": [],
   "author": "",
@@ -14,6 +15,7 @@
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",
+    "@supabase/supabase-js": "^2.121.0",
     "chess.js": "^1.4.0",
     "lucide-react": "^1.96.0",
     "onnxruntime-web": "^1.31.1",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "three": "^0.188.0"
   }
 }
