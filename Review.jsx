@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 import { Evaluation, Graph, scoreText } from "./Evaluation";
 import { comment } from "./dialogue";
-import Board from "./Board";
+import Board, { PlanTools, usePlan } from "./Board";
 import { useGrades, grades, stats, timeline } from "./analysis";
 import { catName } from "./Opponent";
 import Saher from "./Saher";
+import { usePerformance } from "./performance";
 import { cacheReview } from "./archive";
 export function Trends({ games }) {
   const mine = games.flatMap((g) =>
@@ -94,6 +95,12 @@ export default function Review({ data, book, coords, close, inert, setName }) {
     m = history[index],
     r = rows[index];
   const ready = r?.label;
+  const { scores, failed, remaining } = usePerformance(
+    history,
+    rows,
+    summary,
+    data,
+  );
   const [reveal, showHint] = useState(false);
   React.useEffect(() => {
     if (
@@ -127,6 +134,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
     const box = document.querySelector(".review .moves");
     if (box) box.scrollTop = (Math.floor(index / 2) - 1) * 44;
   }, [index, summary]);
+  const plan = usePlan(game);
   function download() {
     const board = new Chess(data.base);
     if (data.stored) {
@@ -159,7 +167,9 @@ export default function Review({ data, book, coords, close, inert, setName }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  const chart = rows.filter((a) => a.label);
+  const chart = rows
+    .filter((a) => a.label)
+    .map((a, i) => ({ ...a, sample: scores[i] }));
   if (data.outcome === "Draw" && chart.length === history.length)
     chart[chart.length - 1] = { ...chart.at(-1), score: 0 };
   const key = chart
@@ -187,6 +197,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
             Back
           </button>
           <b>Game review</b>
+          <PlanTools plan={plan} />
           <button
             className="clock"
             aria-label="Flip board"
@@ -209,6 +220,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
             }
           />
           <Board
+            plan={plan}
             key={index + "-" + mode + flip}
             {...{ game, flip, coords }}
             badge={
@@ -425,8 +437,13 @@ export default function Review({ data, book, coords, close, inert, setName }) {
             </div>
           ))}
           <small>
-            Accuracy / estimated rating. Ratings need three scored moves. Book
-            and forced moves are excluded.
+            Accuracy / Maia estimate.{" "}
+            {failed
+              ? "Rating model unavailable."
+              : remaining
+                ? "Comparing moves… " + remaining + " left."
+                : "A dash means fewer than six scored moves or too little evidence."}{" "}
+            Book and forced moves are excluded.
           </small>
           {Object.keys(grades).map((label) => (
             <div key={label} className="stat">

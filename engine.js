@@ -1,10 +1,12 @@
+import { stockSettings, novicePick } from "./strength.js";
 let maia,
   pending = new Map(),
   seq = 0;
 export function warmMaia() {
   if (maia) return;
   maia = new Worker(new URL("./maia.js", import.meta.url), { type: "module" });
-  maia.onmessage = ({ data }) => pending.get(data.id)?.(data.move);
+  maia.onmessage = ({ data }) =>
+    pending.get(data.id)?.(data.likelihood ?? data.move);
   maia.onerror = () => {
     for (let callback of pending.values()) callback(null);
     maia.terminate();
@@ -12,7 +14,7 @@ export function warmMaia() {
   };
   maia.postMessage({ warm: true });
 }
-export function human(game, elo, rating) {
+export function human(game, elo, rating, observed) {
   warmMaia();
   const id = ++seq;
   return new Promise((resolve) => {
@@ -21,12 +23,13 @@ export function human(game, elo, rating) {
       clearTimeout(timer);
       resolve(m);
     };
-    const timer = setTimeout(() => done(null), 950);
+    const timer = setTimeout(() => done(null), observed ? 12000 : 950);
     pending.set(id, done);
     maia.postMessage({
       id,
       elo,
       rating,
+      observed,
       board: game.board().flat(),
       turn: game.turn(),
       moves: game.moves({ verbose: true }).map((m) => m.lan),
@@ -41,7 +44,7 @@ export class Engine {
     // Loading the script early lets the worker compile WASM while settings are open.
     worker.onerror = () => this.dispose();
   }
-  search(fen, depth, level, lines, ms, callback) {
+  search(fen, depth, level, lines, ms, callback, native) {
     if (this.running) this.dispose();
     let worker = (this.worker ??= new Worker("/stockfish-19-lite-single.js"));
     this.running = true;
@@ -58,6 +61,8 @@ export class Engine {
     this.timer = setTimeout(fail, ms + 8000);
     function go() {
       for (const [name, val] of [
+        ["UCI_LimitStrength", native ? "true" : "false"],
+        ...(native ? [["UCI_Elo", native]] : []),
         ["Skill Level", level],
         ["MultiPV", lines],
       ])
@@ -101,13 +106,22 @@ const opponent = new Engine(),
 export function warmOpponent() {
   opponent.warm();
 }
-export function fish(game, depth, level, lines, callback, playing = false) {
-  return (playing ? opponent : hints).search(
+export function fish(game, depth, level, lines, callback) {
+  return hints.search(game.fen(), depth, level, lines, 750, callback);
+}
+export function playStock(game, depth, elo, callback, random = Math.random) {
+  const config = stockSettings(elo, depth);
+  if (random() < config.lapse) {
+    callback(novicePick(game, random));
+    return;
+  }
+  return opponent.search(
     game.fen(),
-    depth,
-    level,
-    lines,
-    playing ? 240 : 750,
+    config.depth,
+    20,
+    1,
+    240,
     callback,
+    config.native,
   );
 }

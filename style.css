@@ -1665,7 +1665,7 @@ aside > .moves {
   font-weight: 650;
   letter-spacing: -0.35px;
 }
-.matchName svg {
+.matchName .rival {
   width: 42px;
   height: 42px;
   border-radius: 11px;
@@ -1830,7 +1830,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   .opponentSetup label {
     height: 36px;
   }
-  .matchName svg {
+  .matchName .rival {
     width: 34px;
     height: 34px;
     border-radius: 8px;
@@ -1868,7 +1868,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   .matchName b {
     font-size: 12px;
   }
-  .matchName svg {
+  .matchName .rival {
     width: 30px;
     height: 30px;
   }
@@ -1878,5 +1878,403 @@ input[type="range"]:active::-webkit-slider-thumb {
   .playing .primary svg,
   .playing .secondary svg {
     display: none;
+  }
+}
+.app[data-theme="Olive"] {
+  --dark: #7b9655;
+  --light: #eeeed1;
+}
+.board .piece[src^="/flat/"] {
+  padding: 0;
+}
+.planTools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  align-items: center;
+  flex: none;
+}
+.planTools button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  min-height: 35px;
+  padding: 0 10px;
+  background: var(--raised);
+  border-radius: 8px;
+}
+.planTools svg {
+  width: 16px;
+  height: 16px;
+}
+.planTools button[aria-pressed="true"] {
+  background: var(--action);
+  color: #271810;
+}
+.planTools + .clock {
+  margin-left: 0;
+}
+.planning .square {
+  cursor: crosshair;
+}
+.square.marked {
+  box-shadow: inset 0 0 0 100px #e53535ab;
+}
+.arrow.planRoute {
+  filter: none;
+  opacity: 0.88;
+  animation: none;
+  color: #ee7913;
+}
+.board {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.phoneNav {
+  display: none;
+}
+.matchName {
+  text-align: left;
+  justify-content: start;
+  max-width: calc(100% - 85px);
+}
+.matchName small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.matchName small svg {
+  width: 14px;
+  height: 14px;
+}
+.matchName .rival {
+  flex: none;
+}
+.matchName > div {
+  min-width: 0;
+}
+.matchName b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 68dvh;
+  padding: 2px;
+}
+.roster button {
+  padding: 6px;
+  flex-direction: column;
+  justify-content: start;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.roster button.picked {
+  border-color: var(--accent);
+}
+.roster img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 7px;
+}
+.roster small {
+  margin-top: auto;
+}
+.back .panel:has(.roster) {
+  width: min(96vw, 530px);
+  padding: 16px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  :root {
+    --top: 42px;
+    --rows: 39px;
+    --bar: 21px;
+  }
+  .app {
+    grid-template-rows: var(--top) minmax(0, 1fr) auto;
+  }
+  .phoneNav {
+    display: flex;
+    grid-row: 3;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 3px 5px max(3px, env(safe-area-inset-bottom));
+  }
+  .phoneNav button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 11px;
+    font-weight: 550;
+    height: 50px;
+    gap: 4px;
+    color: var(--muted);
+  }
+  .phoneNav button[aria-current] {
+    color: var(--accent);
+  }
+  .phoneNav svg {
+    height: 21px;
+    width: 21px;
+  }
+  main {
+    grid-row: 2;
+    --w: min(calc(100vw - 12px), max(275px, calc(100dvh - 456px)), 530px);
+    padding: 0 6px 5px;
+    gap: 4px;
+  }
+  main:not(.setup) {
+    --w: min(calc(100vw - 12px), max(275px, calc(100dvh - 412px)), 530px);
+  }
+  .frame {
+    gap: 5px;
+    grid-template-columns: calc(var(--bar) - 5px) 1fr;
+  }
+  .frame.plain {
+    padding-left: 0;
+  }
+  .training .player {
+    padding-left: 0;
+  }
+  .player {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .player .badge {
+    font-size: 11px;
+    padding: 4px 5px;
+  }
+  .planTools button {
+    min-height: 33px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .review .player:first-child {
+    padding-left: 0;
+  }
+  .review .player:first-child b {
+    font-size: 13px;
+  }
+  .mobileBar {
+    background: var(--bg);
+    border: 0;
+    padding: 0 4px;
+  }
+  .mobileBar .logo {
+    font-size: 21px;
+  }
+  .setup .panel {
+    padding: 11px 13px;
+    gap: 9px 12px;
+  }
+  .setup .panel > .row:first-child {
+    display: none;
+  }
+  .setup .panel > :nth-child(2) > label {
+    display: none;
+  }
+  .setup .opponentSetup {
+    grid-row: 1;
+  }
+  .setup .panel > :nth-child(4) {
+    grid-row: 3;
+  }
+  .setup .panel > .time {
+    grid-row: 3;
+  }
+  .setup .opponentSetup .limits {
+    display: none;
+  }
+  .setup .opponentSetup input {
+    margin: 13px 0 6px;
+  }
+  .matchName,
+  .opponentSetup label {
+    height: 40px;
+  }
+  .matchName .rival {
+    width: 40px;
+    height: 40px;
+  }
+  .matchName b {
+    font-size: 15px;
+  }
+  .setup .seg button,
+  .setup .choices button {
+    min-height: 37px;
+    height: 37px;
+  }
+  .setup .panel .primary {
+    min-height: 44px;
+  }
+  .playing .panel {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .playing .panel .row:first-child {
+    height: 31px;
+  }
+  .playing .moves button {
+    min-height: 37px;
+  }
+  .playing .moves {
+    max-height: 38px;
+  }
+  .playing .panel .muted {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .playing .panel .controls button {
+    height: 40px;
+    min-height: 40px;
+  }
+  .saher {
+    padding: 11px 13px;
+  }
+  .playing .saher {
+    min-height: 80px;
+  }
+  .review .tabs {
+    padding: 0;
+  }
+  .review .reviewTop {
+    gap: 9px;
+  }
+  .setup .panel,
+  .playing .panel,
+  .training .panel {
+    border-radius: 12px;
+  }
+  .result .cat {
+    width: 76px;
+    height: 76px;
+  }
+}
+@media (max-width: 365px) {
+  .review .player:first-child b {
+    display: none;
+  }
+  .player .clock {
+    width: 54px;
+  }
+  .planTools button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .matchName b {
+    font-size: 13px;
+  }
+  .playing .panel .secondary {
+    font-size: 12px;
+  }
+}
+@media (max-height: 735px) and (orientation: portrait) {
+  :root {
+    --top: 38px;
+    --rows: 35px;
+  }
+  .phoneNav button {
+    height: 42px;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .phoneNav svg {
+    width: 18px;
+    height: 18px;
+  }
+  .setup .panel {
+    gap: 6px 10px;
+    padding: 8px 12px;
+  }
+  .setup .panel .choices button,
+  .setup .panel .seg button {
+    height: 33px;
+    min-height: 33px;
+  }
+  .setup .panel > .time select {
+    min-height: 41px;
+  }
+  .setup .panel .start {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+  .setup .choices,
+  .setup .seg {
+    padding: 3px;
+  }
+  .setup label {
+    margin-bottom: 3px;
+  }
+  .saher .cat {
+    width: 48px;
+    height: 48px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .setup .panel .start {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+  .setup .panel {
+    padding: 10px;
+    gap: 9px;
+  }
+  .setup .panel > :first-child,
+  .setup .panel > :nth-child(2) > label {
+    display: none;
+  }
+  .setup .panel .choices button {
+    min-height: 34px;
+    height: 34px;
+  }
+  .setup .time label,
+  .opponentSetup .limits {
+    display: none;
+  }
+  .player .engineNote,
+  .player .dot {
+    display: none;
+  }
+  .player .clock {
+    width: 51px;
+  }
+  .player {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .planTools button {
+    min-height: 30px;
+    padding: 0 5px;
+  }
+}
+@media (max-height: 630px) and (orientation: portrait) {
+  .app:has(.review) .phoneNav {
+    display: none;
+  }
+  main.review {
+    --w: min(calc(100vw - 12px), calc(100dvh - 315px));
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .setup:not(:has(.planning)) .saher,
+  .setup:has(.planning) aside > .panel:first-child {
+    display: none;
+  }
+  .playing .panel {
+    gap: 5px;
+    padding: 8px 12px;
+  }
+  .playing .saher {
+    padding: 9px 12px;
   }
 }

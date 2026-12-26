@@ -51,13 +51,14 @@ import "./style.css";
 import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
 import { unlock, soundMove, soundResult } from "./sound";
-import Board, { pieceName } from "./Board";
-import { Opponent, catName } from "./Opponent";
+import Board, { pieceName, PlanTools, usePlan } from "./Board";
+import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
 import Review, { Badge, Trends } from "./Review";
 import { timeline, useGrades } from "./analysis";
 import { archive } from "./archive";
-import { fish, human, warmMaia, warmOpponent } from "./engine";
+import { puzzleUpdate } from "./strength";
+import { playStock, fish, human, warmMaia, warmOpponent } from "./engine";
 import { courses } from "./courses";
 
 function saved(name, value) {
@@ -190,13 +191,13 @@ function App() {
     [coords, setCoords] = saved("coords", true),
     [depth, setDepth] = saved("depth", 14),
     [lines, setLines] = saved("lines", 2),
-    [palette, setPalette] = saved("palette", "Slate");
+    [palette, setPalette] = saved("boardPalette", "Olive");
   const [base, setBase] = state(initial),
     [moves, record] = state([]),
     [cursor, seek] = state(0),
     [hint, arrow] = state(""),
     [suggestion, suggest] = state(""),
-    [setName, choosePieces] = saved("pieces", "polar"),
+    [setName, choosePieces] = saved("pieceSet", "flat"),
     [msg, say] = state(""),
     [analysis, result] = state([]),
     [fallback, warn] = state(false),
@@ -239,6 +240,7 @@ function App() {
     () => new Chess(visible.at(-1)?.after || base),
     [base, visible],
   );
+  const plan = usePlan(game);
   const repetition = useMemo(() => {
     const key = (f) => f.split(" ").slice(0, 4).join(" ");
     const target = key(game.fen());
@@ -442,7 +444,7 @@ function App() {
         !(puzzle && a.san.endsWith("#") && cursor === task.line.length - 1)
       ) {
         if (puzzle && !failed) {
-          rate(Math.max(200, rating - 15));
+          rate(puzzleUpdate(rating, task.level, false));
           review([...new Set([...missed, task.id])]);
         }
         fail(true);
@@ -456,7 +458,7 @@ function App() {
         if (puzzle) {
           remember([...seen, task.id]);
           if (!failed) {
-            rate(Math.min(2800, rating + 15));
+            rate(puzzleUpdate(rating, task.level, true));
             review(missed.filter((id) => id !== task.id));
           }
         } else complete([...new Set([...done, task.name])]);
@@ -496,10 +498,10 @@ function App() {
         );
     };
     function stock() {
-      stop = fish(game, depth, Math.round((elo - 200) / 130), 1, deliver, true);
+      stop = playStock(game, depth, elo, deliver);
     }
     if (engine === "Maia")
-      human(game, elo, rating).then((m) => {
+      human(game, elo, elo).then((m) => {
         if (cancelled) return;
         if (m) {
           warn(false);
@@ -617,6 +619,7 @@ function App() {
           </small>
         )}
         {active && !outcome && turn === c && <i className="dot" />}
+        {c === (flip ? "b" : "w") && <PlanTools plan={plan} />}
         <div className={"clock " + (active && turn === c ? "running" : "")}>
           {time && play ? (
             Math.floor(seconds / 60) +
@@ -841,6 +844,22 @@ function App() {
           <Settings />
         </Icon>
       </div>
+      <div className="phoneNav" inert={!!modal || menu}>
+        {Object.entries(nav).map(([name, I]) => (
+          <button
+            key={name}
+            aria-current={name === tab ? "page" : undefined}
+            onClick={() => navigate(name)}
+          >
+            <I />
+            {name}
+          </button>
+        ))}
+        <button onClick={historyList}>
+          <History />
+          Games
+        </button>
+      </div>
       {menu && (
         <button
           className="shade"
@@ -940,6 +959,7 @@ function App() {
                 />
               )}
               <Board
+                plan={plan}
                 key={tab + base + String(flip)}
                 moves={visible}
                 {...{ game, flip, move, hint, enabled, coords, setName }}
@@ -977,13 +997,19 @@ function App() {
                     </div>
                   </div>
                   <div className="opponentSetup">
-                    <div className="matchName">
+                    <button
+                      className="matchName"
+                      aria-label="Choose cat"
+                      onClick={() => show("Choose opponent")}
+                    >
                       <Opponent elo={elo} />
                       <div>
-                        <small>Opponent</small>
+                        <small>
+                          Opponent <ChevronDown />
+                        </small>
                         <b>{catName(elo)}</b>
                       </div>
-                    </div>
+                    </button>
                     <Rating value={elo} onChange={setElo} />
                   </div>
                   <div>
@@ -1195,9 +1221,11 @@ function App() {
                       : "Coach"}
                 </small>
                 <p aria-live="polite">
-                  {task?.note && !msg && !solved
-                    ? "Follow the lesson on the board. I can show you the next move."
-                    : advice}
+                  {plan.drawing
+                    ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
+                    : task?.note && !msg && !solved
+                      ? "Follow the lesson on the board. I can show you the next move."
+                      : advice}
                 </p>
               </div>
             </div>
@@ -1255,7 +1283,31 @@ function App() {
                 <X />
               </Icon>
             </div>
-            {modal === "Leave game?" ? (
+            {modal === "Choose opponent" ? (
+              <div className="roster">
+                {names.map((name, i) => {
+                  const target = i * 50 + 200;
+                  return (
+                    <button
+                      key={name}
+                      className={target === elo ? "picked" : ""}
+                      ref={(el) => {
+                        if (el && target === elo)
+                          el.scrollIntoView({ block: "nearest" });
+                      }}
+                      onClick={() => {
+                        setElo(target);
+                        show("");
+                      }}
+                    >
+                      <Opponent elo={target} />
+                      <b>{name}</b>
+                      <small>{target} Elo</small>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : modal === "Leave game?" ? (
               <>
                 <p>
                   Your moves will stay in Saved games for review. This game will
@@ -1370,7 +1422,7 @@ function App() {
                     value={palette}
                     onChange={(e) => setPalette(e.target.value)}
                   >
-                    {["Sage", "Slate", "Walnut"].map((x) => (
+                    {["Olive", "Sage", "Slate", "Walnut"].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </Select>
@@ -1381,6 +1433,7 @@ function App() {
                     value={setName}
                     onChange={(e) => choosePieces(e.target.value)}
                   >
+                    <option value="flat">Flat</option>
                     <option value="polar">Polar</option>
                     <option value="pieces">Classic</option>
                   </Select>

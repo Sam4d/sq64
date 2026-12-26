@@ -36,3 +36,27 @@ assert.equal(assess(0, 50).label, "Good");
 assert.equal(assess(0, 10).label, "Excellent");
 assert.deepEqual(stats([]), ["—", "—"]);
 assert.deepEqual(stats([assess(0, 0, "e2e4")]), ["100.0%", "—"]);
+import {
+  stockSettings,
+  puzzleUpdate,
+  estimate,
+  temperature,
+  novicePick,
+} from "./strength.js";
+assert.equal(stockSettings(200).native, 1320);
+assert.equal(stockSettings(2400).native, 2400);
+assert.equal(stockSettings(1400).lapse, 0);
+assert(stockSettings(400).lapse > stockSettings(900).lapse);
+assert(temperature(400) > temperature(2000));
+assert.equal(puzzleUpdate(1200, 1200, true), 1215);
+assert(puzzleUpdate(1200, 1600, true) > puzzleUpdate(1200, 800, true));
+assert(puzzleUpdate(1200, 1600, false) > puzzleUpdate(1200, 800, false));
+assert.equal(puzzleUpdate(200, 200, false), 200);
+assert.equal(estimate(Array(8).fill([-1, -1, -1, -1, -1])), "—");
+assert.equal(estimate(Array(5).fill([-5, -4, -3, -2, -1])), "—");
+assert.equal(estimate(Array(10).fill([-5, -4, -3, -2, -1])), "≈2600");
+assert(
+  new Chess()
+    .moves({ verbose: true })
+    .some((m) => m.lan === novicePick(new Chess(), () => 0.5)),
+);

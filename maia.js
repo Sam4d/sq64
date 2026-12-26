@@ -1,10 +1,11 @@
+import { policy, temperature, bands } from "./strength.js";
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href };
 let session;
 self.onmessage = async ({
-  data: { id, elo, rating, board, turn, moves, warm },
+  data: { id, elo, rating, board, turn, moves, warm, observed },
 }) => {
   try {
     session ??= ort.InferenceSession.create("/maia3-5m.fp16.onnx");
@@ -22,16 +23,23 @@ self.onmessage = async ({
             "pnbrqk".indexOf(p.type) +
             (p.color === turn ? 0 : 6)
         ] = 1;
-    const scalar = (n) => new ort.Tensor("float32", [n], [1]);
+    const elos = observed ? bands : [elo],
+      n = elos.length;
+    const batch = new Float32Array(n * 768);
+    for (let i = 0; i < n; i++) batch.set(tokens, i * 768);
     const { logits_move } = await (
       await session
     ).run({
-      tokens: new ort.Tensor("float32", tokens, [1, 64, 12]),
-      elo_self: scalar(elo),
-      elo_oppo: scalar(rating),
+      tokens: new ort.Tensor("float32", batch, [n, 64, 12]),
+      elo_self: new ort.Tensor("float32", elos, [n]),
+      elo_oppo: new ort.Tensor(
+        "float32",
+        elos.map((v) => (observed ? (rating ?? v) : rating)),
+        [n],
+      ),
     });
-    const logit = (m) =>
-      logits_move.data[
+    const logit = (m, i) =>
+      logits_move.data.subarray(i * 4352)[
         m.length === 5
           ? 4096 +
             32 * (index(m) % 8) +
@@ -39,11 +47,25 @@ self.onmessage = async ({
             "qrbn".indexOf(m[4])
           : 64 * index(m) + index(m.slice(2))
       ];
-    const weights = moves.map((m) => Math.exp(logit(m) / (1.25 - elo / 5600)));
-    let x = Math.random() * weights.reduce((a, b) => a + b, 0);
+    if (observed) {
+      const idx = moves.indexOf(observed);
+      const likelihood = elos.map((_, i) =>
+        Math.log(
+          0.98 * policy(moves.map((m) => logit(m, i)))[idx] +
+            0.02 / moves.length,
+        ),
+      );
+      self.postMessage({ id, likelihood });
+      return;
+    }
+    const weights = policy(
+      moves.map((m) => logit(m, 0)),
+      temperature(elo),
+    );
+    let x = Math.random();
     self.postMessage({
       id,
-      move: moves.find((_, i) => (x -= weights[i]) <= 0),
+      move: moves.find((_, i) => (x -= weights[i]) <= 0) ?? moves.at(-1),
     });
   } catch (error) {
     console.error(error);

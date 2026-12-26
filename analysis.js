@@ -1,3 +1,4 @@
+import { estimate } from "./strength.js";
 import { Chess } from "chess.js";
 import { Engine } from "./engine.js";
 import { useEffect, useState, useRef } from "react";
@@ -232,14 +233,6 @@ export function stats(rows) {
   if (!scored.length) return ["—", "—"];
   const average =
     scored.reduce((sum, a) => sum + a.accuracy, 0) / scored.length;
-  // Shrink tiny samples toward a neutral training baseline.
-  const rating =
-    1200 +
-    ((Math.max(200, Math.min(2800, 200 + (average - 50) * 52)) - 1200) *
-      scored.length) /
-      (scored.length + 5);
-  return [
-    average.toFixed(1) + "%",
-    scored.length >= 3 ? "≈" + Math.round(rating / 10) * 10 : "—",
-  ];
+  const samples = scored.map((r) => r.sample).filter(Boolean);
+  return [average.toFixed(1) + "%", estimate(samples)];
 }

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from "react";
+import { PencilLine, Eraser, Check } from "lucide-react";
 import { Chess } from "chess.js";
 const letters = "abcdefgh";
 export const pieceName = {
@@ -9,6 +10,53 @@ export const pieceName = {
   q: "queen",
   n: "knight",
 };
+export function usePlan(position) {
+  const [drawing, setDrawing] = useState(false);
+  const [marks, mark] = useState([]);
+  React.useLayoutEffect(() => {
+    setDrawing(false);
+    mark([]);
+  }, [position]);
+  React.useEffect(() => {
+    function escape(e) {
+      if (e.key === "Escape") {
+        setDrawing(false);
+        mark([]);
+      }
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
+  return useMemo(
+    () => ({ drawing, setDrawing, marks, mark }),
+    [drawing, marks],
+  );
+}
+export function PlanTools({ plan }) {
+  const { drawing, setDrawing, marks, mark } = plan;
+  return (
+    <div className="planTools">
+      {marks.length > 0 && (
+        <button
+          aria-label="Clear markings"
+          title="Clear markings"
+          onClick={() => mark([])}
+        >
+          <Eraser />
+        </button>
+      )}
+      <button
+        aria-label={drawing ? "Done" : "Plan"}
+        title="Tap a square to mark it red. Drag to draw an arrow."
+        aria-pressed={drawing}
+        onClick={() => setDrawing(!drawing)}
+      >
+        {drawing ? <Check /> : <PencilLine />}
+        {drawing ? "Done" : "Plan"}
+      </button>
+    </div>
+  );
+}
 function Board({
   game,
   flip,
@@ -18,7 +66,8 @@ function Board({
   coords,
   moves,
   badge,
-  setName = "polar",
+  plan,
+  setName = "flat",
 }) {
   const callback = useRef(move);
   React.useLayoutEffect(() => {
@@ -27,7 +76,7 @@ function Board({
   const stable = React.useCallback((m) => callback.current(m), []);
   return (
     <Surface
-      {...{ game, flip, hint, enabled, coords, moves, badge, setName }}
+      {...{ game, flip, hint, enabled, coords, moves, badge, setName, plan }}
       move={stable}
     />
   );
@@ -42,15 +91,32 @@ const Surface = React.memo(function Surface({
   moves,
   badge,
   setName,
+  plan,
 }) {
   const [selected, select] = useState(null),
     [promo, promote] = useState(null);
   const start = useRef(null);
+  const marking = useRef(null);
+  const [preview, draw] = useState("");
+  const { drawing, marks, mark } = plan;
+  function toggle(key) {
+    mark((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  }
+  function at(e) {
+    const { x, y } = locate(e);
+    return x >= 0 && x < 8 && y >= 0 && y < 8
+      ? squares[Math.floor(y) * 8 + Math.floor(x)]
+      : null;
+  }
   React.useLayoutEffect(() => {
     release();
+    marking.current = null;
+    draw("");
     select(null);
     promote(null);
-  }, [game, enabled]);
+  }, [game, enabled, drawing]);
   const { last, keys, pieces } = useMemo(() => {
     const history = moves ?? game.history({ verbose: true }),
       last = history.at(-1);
@@ -89,7 +155,20 @@ const Surface = React.memo(function Surface({
     select(null);
   }
   function choose(s, e) {
-    if (!enabled || promo || (e && (!e.isPrimary || e.button !== 0))) return;
+    if (promo || (e && !e.isPrimary)) return;
+    if (drawing || e?.button === 2) {
+      select(null);
+      if (!e) {
+        toggle(s);
+        return;
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
+      marking.current = { square: s, id: e.pointerId };
+      return;
+    }
+    if (e && e.button !== 0) return;
+    if (marks.length) mark([]);
+    if (!enabled) return;
     if (legal.some((m) => m.to === s)) {
       play(s);
       return;
@@ -129,8 +208,15 @@ const Surface = React.memo(function Surface({
   }
   return (
     <div
-      className="board"
+      className={"board" + (drawing ? " planning" : "")}
+      onContextMenu={(e) => e.preventDefault()}
       onPointerMove={(e) => {
+        const pending = marking.current;
+        if (pending?.id === e.pointerId) {
+          const to = at(e);
+          draw(to && to !== pending.square ? pending.square + to : "");
+          return;
+        }
         const a = start.current;
         if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 4) {
           if (!a.drag) {
@@ -143,8 +229,20 @@ const Surface = React.memo(function Surface({
             "translate3d(" + (x - 0.5) * 100 + "%," + (y - 0.5) * 100 + "%,0)";
         }
       }}
-      onPointerCancel={release}
+      onPointerCancel={() => {
+        release();
+        marking.current = null;
+        draw("");
+      }}
       onPointerUp={(e) => {
+        const pending = marking.current;
+        if (pending?.id === e.pointerId) {
+          const to = at(e);
+          if (to) toggle(to === pending.square ? to : pending.square + to);
+          draw("");
+          marking.current = null;
+          return;
+        }
         if (!start.current) return;
         const { x, y } = locate(e),
           s =
@@ -174,6 +272,7 @@ const Surface = React.memo(function Surface({
             }
             className={
               "square " +
+              (marks.includes(s) ? "marked " : "") +
               ((i + (i >> 3)) % 2 ? "dark " : "") +
               ([last?.to, last?.from].includes(s) ? "recent " : "") +
               (enabled && s === selected ? "chosen " : "") +
@@ -211,6 +310,11 @@ const Surface = React.memo(function Surface({
           />
         );
       })}
+      {[...new Set([...marks, preview])]
+        .filter((m) => m.length === 4)
+        .map((m) => (
+          <HintArrow key={m} hint={m} game={game} squares={squares} manual />
+        ))}
       {hint && (
         <HintArrow
           squares={squares}
@@ -250,16 +354,13 @@ const Surface = React.memo(function Surface({
 });
 export default Board;
 
-function HintArrow({ squares, hint, dragging, game }) {
+function HintArrow({ squares, hint, dragging, game, manual = false }) {
   const from = hint.slice(0, 2),
     a = squares.indexOf(from);
   const x = (a % 8) * 10 + 5,
     y = (a >> 3) * 10 + 5;
   if (a < 0) return null;
   if (hint.length === 2) {
-    // The arrow points *at* the source, never along the move.
-    const inwardX = x > 65 ? -1 : 1,
-      inwardY = y < 15 ? -1 : 1;
     return (
       <svg
         viewBox="0 0 80 80"
@@ -269,37 +370,14 @@ function HintArrow({ squares, hint, dragging, game }) {
           "Move the " + pieceName[game.get(from).type] + " on " + from
         }
       >
-        <g
-          transform={
-            "translate(" +
-            x +
-            " " +
-            y +
-            ") scale(" +
-            inwardX +
-            " " +
-            inwardY +
-            ")"
-          }
-        >
-          <rect
-            x="-4.65"
-            y="-4.65"
-            width="9.3"
-            height="9.3"
-            rx="1.4"
-            stroke="currentColor"
-            strokeWidth=".65"
-            fill="none"
-          />
-          <path
-            d="M5.15 -6.35L6.35 -5.15L4.7 -3.5L5.8 -2.4L2.15 -2.15L2.4 -5.8L3.5 -4.7Z"
-            fill="currentColor"
-            stroke="#382811"
-            strokeLinejoin="round"
-            strokeWidth=".22"
-          />
-        </g>
+        <circle
+          cx={x}
+          cy={y}
+          r="4.52"
+          stroke="currentColor"
+          strokeWidth=".72"
+          fill="none"
+        />
       </svg>
     );
   }
@@ -307,7 +385,9 @@ function HintArrow({ squares, hint, dragging, game }) {
   if (b < 0) return null;
   const tx = (b % 8) * 10 + 5,
     ty = (b >> 3) * 10 + 5;
-  const knight = game.get(from)?.type === "n";
+  const knight =
+    Math.abs((tx - x) * (ty - y)) === 200 &&
+    (manual || game.get(from)?.type === "n");
   const horizontal = Math.abs(tx - x) > Math.abs(ty - y);
   const cx = knight && horizontal ? tx : x,
     cy = knight && !horizontal ? ty : y;
@@ -315,24 +395,30 @@ function HintArrow({ squares, hint, dragging, game }) {
   const u = (tx - cx) / distance,
     v = (ty - cy) / distance;
   const length = Math.hypot(tx - x, ty - y);
-  const sx = x + 3.65 * (knight ? (cx - x) / 20 : (tx - x) / length);
-  const sy = y + 3.65 * (knight ? (cy - y) / 20 : (ty - y) / length);
+  const sx =
+    x + (manual ? 0 : 3.65) * (knight ? (cx - x) / 20 : (tx - x) / length);
+  const sy =
+    y + (manual ? 0 : 3.65) * (knight ? (cy - y) / 20 : (ty - y) / length);
   return (
     <svg
       viewBox="0 0 80 80"
-      className={"arrow route" + (knight ? " knight" : "")}
+      className={
+        (manual ? "arrow planRoute" : "arrow route") + (knight ? " knight" : "")
+      }
       role="img"
-      aria-label={"Suggested move " + hint}
+      aria-label={(manual ? "Plan " : "Suggested move ") + hint}
       opacity={dragging ? 0.7 : 1}
     >
-      <circle
-        cx={x}
-        cy={y}
-        r="3.8"
-        stroke="currentColor"
-        strokeWidth=".6"
-        fill="none"
-      />
+      {!manual && (
+        <circle
+          cx={x}
+          cy={y}
+          r="3.8"
+          stroke="currentColor"
+          strokeWidth=".6"
+          fill="none"
+        />
+      )}
       <path
         d={
           "M" +
