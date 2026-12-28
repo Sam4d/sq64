@@ -1,3 +1,4 @@
+import { soundMove } from "./sound";
 import React, { useState, useEffect, useMemo } from "react";
 import { Chess } from "chess.js";
 import Board, { usePlan } from "./Board";
@@ -243,6 +244,7 @@ function Trial({ session, lesson, close }) {
   }
   function submit(move) {
     if (blind) {
+      soundMove(new Chess(g.fen()).move(move));
       record([...played, move]);
       peek(false);
       return;
@@ -250,6 +252,7 @@ function Trial({ session, lesson, close }) {
     if (until && Date.now() >= until) return;
     const m = new Chess(g.fen()).move(move),
       correct = m.lan === t.answer || (rush && m.san.endsWith("#"));
+    soundMove(m);
     if (correct) hit(score + 1);
     if (rush) {
       say(correct ? "Mate!" : "Miss · " + new Chess(t.base).move(t.answer).san);

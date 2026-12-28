@@ -47,7 +47,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
-import { unlock, soundMove, soundResult, previewSounds } from "./sound";
+import { unlock, soundMove, cue, enableSounds, previewSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
@@ -397,11 +397,33 @@ function App() {
               : game.isInsufficientMaterial()
                 ? "Insufficient material"
                 : "Fifty-move rule");
+  React.useLayoutEffect(() => {
+    enableSounds(sound);
+  }, [sound]);
+  effect(() => {
+    if (premove) cue("premove");
+  }, [premove]);
+  const warnedGame = useRef(null);
+  effect(() => {
+    const left = clocks[side];
+    if (
+      active &&
+      time &&
+      !outcome &&
+      turn === side &&
+      left > 0 &&
+      left <= 10 &&
+      warnedGame.current !== id.current
+    ) {
+      warnedGame.current = id.current;
+      cue("tenseconds");
+    }
+  }, [active, time, outcome, turn, side, clocks]);
   const announced = useRef(null);
   effect(() => {
     if (!active || !resultName || announced.current === id.current) return;
     announced.current = id.current;
-    if (sound) soundResult(resultName);
+    cue("game-end", 0.18);
     show(resultName);
   }, [active, resultName, sound]);
   effect(() => {
@@ -484,7 +506,7 @@ function App() {
       if (d) {
         e.preventDefault();
         clear();
-        seek(Math.min(moves.length, Math.max(0, cursor + d)));
+        navigateMoves(Math.min(moves.length, Math.max(0, cursor + d)));
       }
     };
     window.addEventListener("hashchange", onHash);
@@ -579,6 +601,11 @@ function App() {
     box.scrollTop = btn.offsetTop - box.offsetTop - box.clientHeight / 2;
     box.scrollLeft = btn.offsetLeft - box.offsetLeft - box.clientWidth / 2;
   }, [moves, cursor, grades]);
+  function navigateMoves(next) {
+    const m = all[next > cursor ? next - 1 : cursor - 1];
+    if (next !== cursor && m) soundMove(m, m.color === side);
+    seek(next);
+  }
   function clear() {
     petSaher(0);
     arrow("");
@@ -636,6 +663,8 @@ function App() {
     show("");
   }
   function begin(event, swap = false) {
+    // A direct opening move already has its own sound.
+    if (event) cue("game-start");
     const c = swap
       ? opposite(side)
       : color === "random"
@@ -675,7 +704,7 @@ function App() {
     }
     clear();
     let a = new Chess(game.fen()).move(m);
-    if (sound) soundMove(a, a.color === side);
+    soundMove(a, a.color === side);
     record([...moves.slice(0, cursor), a.lan]);
     seek(cursor + 1);
   }
@@ -739,7 +768,7 @@ function App() {
           miss();
           bounce(a);
           count((n) => n + 1);
-          if (sound) soundMove(a, true);
+          soundMove(a);
           const message = feedback(reply);
           say(message);
           return message;
@@ -1024,7 +1053,7 @@ function App() {
                 className={cursor === i + 1 ? "picked" : ""}
                 onClick={() => {
                   clear();
-                  seek(i + 1);
+                  navigateMoves(i + 1);
                 }}
               >
                 {i % 2 === 0 && <small>{i / 2 + 1}.</small>}
@@ -1041,7 +1070,7 @@ function App() {
                 disabled={!cursor}
                 onClick={() => {
                   clear();
-                  seek(cursor - 1);
+                  navigateMoves(cursor - 1);
                 }}
               >
                 <ChevronLeft />
@@ -1051,7 +1080,7 @@ function App() {
                 disabled={!past}
                 onClick={() => {
                   clear();
-                  seek(cursor + 1);
+                  navigateMoves(cursor + 1);
                 }}
               >
                 <ChevronRight />
@@ -1062,7 +1091,7 @@ function App() {
             <button
               onClick={() => {
                 clear();
-                seek(moves.length);
+                navigateMoves(moves.length);
               }}
             >
               Latest
@@ -1079,7 +1108,7 @@ function App() {
                   let i = Math.max(0, cursor - (play && turn === side ? 2 : 1));
                   clear();
                   record(moves.slice(0, i));
-                  seek(i);
+                  navigateMoves(i);
                 }}
               >
                 <Undo2 />
@@ -1151,6 +1180,7 @@ function App() {
           <button
             className="offer"
             onClick={() => {
+              cue("drawoffer");
               const score = grades[cursor - 1]?.score;
               if (
                 cursor >= 16 &&
@@ -1249,6 +1279,12 @@ function App() {
     <div
       className={"app" + (menu ? " expanded" : "")}
       data-theme={palette}
+      onKeyDown={() => {
+        if (sound) unlock();
+      }}
+      onTouchEnd={() => {
+        if (sound) unlock();
+      }}
       onPointerDown={() => {
         if (sound) unlock();
       }}

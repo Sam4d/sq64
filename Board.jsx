@@ -1,3 +1,4 @@
+import { cue } from "./sound";
 import React, { useState, useRef, useMemo } from "react";
 import { PencilLine, Eraser, Check } from "lucide-react";
 import { Chess } from "chess.js";
@@ -215,6 +216,7 @@ const Surface = React.memo(function Surface({
       return;
     }
     if (game.get(s)?.color !== (waiting || game.turn())) {
+      if (selected && !waiting) cue("illegal");
       select(null);
       return;
     }
@@ -293,7 +295,10 @@ const Surface = React.memo(function Surface({
           Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) >
             4;
         if (drag && legal.some((m) => m.to === s)) play(s);
-        else if (start.current.toggle || drag) select(null);
+        else if (start.current.toggle || drag) {
+          if (!waiting && drag && s && s !== start.current.s) cue("illegal");
+          select(null);
+        }
         release();
       }}
     >

@@ -1,3 +1,4 @@
+import { soundMove } from "./sound";
 import React, { useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import {
@@ -123,6 +124,8 @@ export default function Review({
       cacheReview(data, rows).catch(() => {});
   }, [rows, depth, data]);
   function jump(i) {
+    const moved = history[i < index ? index : i];
+    if (i !== index && moved) soundMove(moved, moved.color === data.side);
     showHint(false);
     if (innerWidth <= 850 || innerHeight <= 610)
       document.querySelector(".review aside")?.scrollTo(0, 0);
@@ -140,6 +143,11 @@ export default function Review({
     else if (!retry) g.move(m.lan);
     return g;
   }, [m, preview, step, r, retry]);
+  React.useEffect(() => {
+    if (!preview) return;
+    const moved = game.history({ verbose: true }).at(-1);
+    if (moved) soundMove(moved, moved.color === data.side);
+  }, [preview, step]);
   React.useEffect(() => {
     const box = document.querySelector(".review .moves");
     if (box) box.scrollTop = (Math.floor(index / 2) - 1) * 44;
@@ -208,6 +216,7 @@ export default function Review({
   function attempt(move) {
     const g = new Chess(m.before),
       a = g.move(move);
+    soundMove(a);
     check.current.dispose();
     if (move === r.best || a.san.endsWith("#")) {
       say("Found it! " + a.san + " is correct.");
