@@ -1,3 +1,4 @@
+import { PieceSet, pieceUrl } from "./pieces";
 import { cue } from "./sound";
 import React, { useState, useRef, useMemo } from "react";
 import { PencilLine, Eraser, Check } from "lucide-react";
@@ -72,7 +73,6 @@ function Board({
   premove,
   wrong,
   plan,
-  setName = "flat",
 }) {
   const callback = useRef(move);
   React.useLayoutEffect(() => {
@@ -93,7 +93,6 @@ function Board({
         pre,
         premove,
         wrong,
-        setName,
         plan,
       }}
       move={stable}
@@ -113,9 +112,10 @@ const Surface = React.memo(function Surface({
   pre,
   premove,
   wrong,
-  setName,
   plan,
 }) {
+  const setName = React.useContext(PieceSet);
+
   const [selected, select] = useState(null),
     [promo, promote] = useState(null);
   const start = useRef(null);
@@ -357,7 +357,7 @@ const Surface = React.memo(function Surface({
                 "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
               zIndex: s === last?.to ? 4 : 2,
             }}
-            src={"/" + setName + "/" + p.color + p.type.toUpperCase() + ".svg"}
+            src={pieceUrl(setName, p.color, p.type)}
           />
         );
       })}
@@ -395,6 +395,7 @@ const Surface = React.memo(function Surface({
                 promote(null);
               }}
             >
+              <img alt="" src={pieceUrl(setName, waiting || game.turn(), p)} />
               {pieceName[p]}
             </button>
           ))}

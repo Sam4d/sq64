@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { probability } from "./analysis";
+import { probability, grades } from "./analysis";
 import { Engine } from "./engine";
 export function scoreText(cp) {
   if (!Number.isFinite(cp)) return "…";
@@ -105,8 +105,14 @@ export function Graph({ chart, history, index, jump }) {
           onClick={() => jump(i)}
           className={index === i ? "focus" : ""}
         >
-          {a.loss > 0.075 && a.label !== "Book" && (
-            <i style={{ top: y(i) + "%" }} />
+          {((a.loss > 0.075 && a.label !== "Book") ||
+            ["Brilliant", "Great"].includes(a.label)) && (
+            <i
+              style={{
+                top: Math.max(7, Math.min(93, y(i))) + "%",
+                background: grades[a.label]?.[1],
+              }}
+            />
           )}
         </button>
       ))}

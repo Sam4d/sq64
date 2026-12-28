@@ -1,18 +1,8 @@
+import { Badge, Overview } from "./PostGame";
 import { soundMove } from "./sound";
 import React, { useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import {
-  Gem,
-  Zap,
-  Star,
-  CheckCheck,
-  Check,
-  BookOpen,
-  MoveRight,
-  AlertTriangle,
-  HelpCircle,
-  Target,
-  Flame,
   Download,
   ChevronLeft,
   ChevronRight,
@@ -22,7 +12,7 @@ import {
 import { Evaluation, Graph, scoreText } from "./Evaluation";
 import { comment } from "./dialogue";
 import Board, { PlanTools, usePlan } from "./Board";
-import { useGrades, grades, stats, timeline } from "./analysis";
+import { useGrades, stats, timeline } from "./analysis";
 import { catName } from "./Opponent";
 import Saher from "./Saher";
 import { usePerformance } from "./performance";
@@ -53,49 +43,10 @@ export function Trends({ games }) {
     </div>
   );
 }
-const icons = {
-  Brilliant: Gem,
-  Great: Zap,
-  Best: Star,
-  Excellent: CheckCheck,
-  Good: Check,
-  Book: BookOpen,
-  Forced: MoveRight,
-  Inaccuracy: AlertTriangle,
-  Mistake: HelpCircle,
-  Miss: Target,
-  Blunder: Flame,
-};
-export function Badge({ label }) {
-  const I = icons[label];
-  if (!I) return null;
-  return (
-    <span
-      className={"grade " + label}
-      style={{ "--tone": grades[label][1] }}
-      title={label}
-      aria-label={label}
-    >
-      <I
-        fill={
-          ["Great", "Best", "Blunder"].includes(label) ? "currentColor" : "none"
-        }
-      />
-    </span>
-  );
-}
-export default function Review({
-  phone,
-  data,
-  book,
-  coords,
-  close,
-  inert,
-  setName,
-}) {
+export default function Review({ phone, data, book, coords, close, inert }) {
   const history = useMemo(() => timeline(data.base, data.moves), [data]);
-  const [summary, showStats] = useState(false);
-  const [index, pick] = useState(0),
+  const [summary, showStats] = useState(!!data.outcome);
+  const [index, pick] = useState(data.outcome ? history.length - 1 : 0),
     [mode, view] = useState("played"),
     [note, say] = useState(""),
     [flip, reverse] = useState(data.side === "b"),
@@ -124,7 +75,10 @@ export default function Review({
       cacheReview(data, rows).catch(() => {});
   }, [rows, depth, data]);
   function jump(i) {
-    const moved = history[i < index ? index : i];
+    const moved = history[i === index - 1 && !summary ? index : i];
+    if (summary) {
+      document.querySelector(".review .summary")?.scrollTo(0, 0);
+    }
     if (i !== index && moved) soundMove(moved, moved.color === data.side);
     showHint(false);
     if (innerWidth <= 850 || innerHeight <= 610)
@@ -193,8 +147,7 @@ export default function Review({
   const key = chart
     .map((a, i) => (a.loss > 0.075 && a.label !== "Book" ? i : -1))
     .filter((i) => i >= 0);
-  const players = ["w", "b"];
-  const forSide = (c) => chart.filter((_, i) => history[i].color === c);
+
   const opening = chart
     .slice(0, index + 1)
     .filter((a) => a.opening)
@@ -279,7 +232,7 @@ export default function Review({
     </div>
   );
   return (
-    <main className="review" inert={inert}>
+    <main className={summary ? "review overview" : "review"} inert={inert}>
       <section>
         {phone && portrait}
         <div className="player">
@@ -308,7 +261,6 @@ export default function Review({
             }
             enabled={retry && !!ready}
             move={attempt}
-            setName={setName}
             hint={
               retry && ready && reveal
                 ? r.best.slice(0, reveal === 1 ? 2 : 5)
@@ -346,8 +298,8 @@ export default function Review({
         </div>
       </section>
       <aside className={summary ? "showStats" : ""}>
-        {!phone && portrait}
-        <div className="panel reviewTop">
+        {!phone && !summary && portrait}
+        <div hidden={summary} className="panel reviewTop">
           <div className="row">
             <h2>
               {m.before.split(" ")[5]}
@@ -413,7 +365,7 @@ export default function Review({
               )}
             </>
           )}
-          <Graph {...{ chart, history, index, jump }} />
+          {!summary && <Graph {...{ chart, history, index, jump }} />}
           <div className="row">
             <small>
               {rows.at(-1)?.error
@@ -431,6 +383,11 @@ export default function Review({
           </div>
         </div>
         <div className="tabs">
+          {phone && summary && (
+            <button aria-label="Back" onClick={close}>
+              <ChevronLeft />
+            </button>
+          )}
           <button
             className={!summary ? "picked" : ""}
             onClick={() => {
@@ -467,72 +424,13 @@ export default function Review({
           ))}
         </div>
         <div hidden={!summary} className="panel summary">
-          <div className="totals">
-            {players.map((c) => (
-              <div key={c}>
-                <small>{c === "w" ? "White" : "Black"} accuracy</small>
-                <b>{stats(forSide(c))[0]}</b>
-              </div>
-            ))}
-          </div>
-          <div className="stat">
-            <b>Phase</b>
-            {players.map((c) => (
-              <b key={c}>
-                {c === "w" ? "White" : "Black"}
-                {c === data.side ? " · You" : ""}
-              </b>
-            ))}
-          </div>
-          {["Overall", "Opening", "Middlegame", "Endgame"].map((phase) => (
-            <div className="stat" key={phase}>
-              {phase}
-              {players.map((c) => (
-                <span key={c}>
-                  {stats(
-                    forSide(c).filter(
-                      (a) => phase === "Overall" || phase === a.phase,
-                    ),
-                  ).join(" / ")}
-                </span>
-              ))}
-            </div>
-          ))}
-          <small>
-            Accuracy / Maia estimate.{" "}
-            {failed
-              ? "Rating model unavailable."
-              : remaining
-                ? "Comparing moves… " + remaining + " left."
-                : "A dash means fewer than six scored moves or too little evidence."}{" "}
-            Book and forced moves are excluded.
-          </small>
-          {Object.keys(grades).map((label) => (
-            <div key={label} className="stat">
-              <span>
-                <Badge label={label} /> {label}
-              </span>
-              {players.map((c) => (
-                <button
-                  key={c}
-                  disabled={!forSide(c).some((a) => a.label === label)}
-                  onClick={() => {
-                    const ids = chart.flatMap((a, i) =>
-                      a.label === label && history[i].color === c ? [i] : [],
-                    );
-                    jump(ids.find((i) => i > index) ?? ids[0]);
-                    showStats(false);
-                  }}
-                >
-                  {forSide(c).filter((a) => a.label === label).length}
-                </button>
-              ))}
-            </div>
-          ))}
-          <small>
-            Stockfish estimates from White’s perspective. Short searches can
-            miss tactics. Ratings are sq64 training estimates.
-          </small>
+          {summary && (
+            <Overview
+              {...{ data, chart, history, jump, failed, remaining, index }}
+              error={rows.at(-1)?.error}
+              opening={chart.findLast((r) => r.opening)?.opening?.[1]}
+            />
+          )}
         </div>
       </aside>
     </main>

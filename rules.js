@@ -34,7 +34,10 @@ export function read(key, fallback) {
       (key === "rating" && value < 200)
     )
       return fallback;
-    if (key === "pieceSet" && !["flat", "pieces", "polar"].includes(value))
+    if (
+      key === "pieceSet" &&
+      !["flat", "pieces", "polar", "icy_sea"].includes(value)
+    )
       return fallback;
     if (
       typeof value === "number" &&

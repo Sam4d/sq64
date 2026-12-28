@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<!-- Precision Circle + 5-Point Star -->
+    <circle cx="16" cy="17.4" r="12.6" fill="#4D8A24" stroke="#0C0E13" stroke-width="1.5" />
+    <circle cx="16" cy="15.4" r="12.6" fill="#7BC646" stroke="#0C0E13" stroke-width="1.3" />
+    <polygon points="16,7.6 18.4,12.5 23.8,13.2 19.9,17 20.8,22.4 16,19.8 11.2,22.4 12.1,17 8.2,13.2 13.6,12.5" fill="#081704" />
+</svg>

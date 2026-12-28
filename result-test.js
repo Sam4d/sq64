@@ -41,11 +41,23 @@ async function play(moves, replies, outcome) {
   await p.waitForTimeout(240);
   await p.screenshot({ path: "/tmp/" + outcome + ".png" });
 }
+await p.waitForSelector(".board .piece");
+assert.equal(
+  await p.locator(".piece").evaluateAll(async (list) => {
+    await Promise.all(list.map((el) => el.decode()));
+    return new Set(
+      list.filter((el) => el.src.includes("/icy_sea/")).map((el) => el.src),
+    ).size;
+  }),
+  12,
+);
 await play(
   ["e2e4", "f1c4", "d1h5", "h5f7"],
   ["e7e5", "b8c6", "g8f6"],
   "Victory",
 );
+await p.setViewportSize({ width: 375, height: 667 });
+await p.screenshot({ path: "/tmp/finishphone.png" });
 await click("Rematch");
 await play(["f2f3", "g2g4"], ["e7e5", "d8h4"], "Defeat");
 await click("Rematch");
@@ -56,6 +68,13 @@ await play(
 );
 await p.getByRole("dialog").getByText("Review game").click();
 await p.waitForSelector(".graph button:nth-child(8)");
+assert.equal(
+  await p.locator(".summary .classRow .grade").evaluateAll(async (list) => {
+    await Promise.all(list.map((el) => el.decode()));
+    return list.length;
+  }),
+  11,
+);
 await click("Performance");
 for (let [width, height] of [
   [1440, 900],
@@ -70,6 +89,10 @@ for (let [width, height] of [
   [320, 568],
 ]) {
   await p.setViewportSize({ width, height });
+  await p.locator(".summary").evaluate((box) => (box.scrollTop = 0));
+  await p.waitForTimeout(120);
+  if ([1366, 390, 320].includes(width))
+    await p.screenshot({ path: "/tmp/summary" + width + ".png" });
   const dims = await p.evaluate(() =>
     [".board", ".review aside", ".summary"].map((s) => {
       let e = document.querySelector(s);
@@ -96,5 +119,7 @@ for (let [width, height] of [
   assert(scroll, "Performance must scroll independently");
   console.log(width, dims[2]);
 }
+await p.locator(".classRow button:enabled").first().click();
+await p.waitForSelector(".board .marker .grade");
 assert.deepEqual(errors, []);
 await browser.close();

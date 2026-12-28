@@ -498,14 +498,6 @@ main.library {
 .playing .panel > .shareAction:last-child {
   grid-column: 1/-1;
 }
-.rematches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.rematches button {
-  flex: 1 1 120px;
-}
 .player .planTools {
   gap: 5px;
 }

@@ -69,7 +69,12 @@ export function Preferences({
       </label>
       <label>
         Pieces
-        <Select value={setName} onChange={(e) => choosePieces(e.target.value)}>
+        <Select
+          aria-label="Pieces"
+          value={setName}
+          onChange={(e) => choosePieces(e.target.value)}
+        >
+          <option value="icy_sea">Icy Sea</option>
           <option value="flat">Flat</option>
           <option value="polar">Polar</option>
           <option value="pieces">Classic</option>

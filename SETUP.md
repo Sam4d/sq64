@@ -17,3 +17,7 @@ Until credentials are supplied, accounts stay disabled. Guest archives and signe
 Saher uses the four illustrated expressions in public/saher-anime.webp. Saher.jsx defines the 320-unit SVG cutouts, facial details and reaction states. saher.css controls timing and parallax. Reduced motion retains static expressions without the animation. Set CHROME to a Chromium executable for Playwright if needed.
 
 Run `npm test` for chess data and rule checks. Run `npx vite preview --port 4196` after building, then set URL to http://localhost:4196 and run `node ui-test.js`, `node extensions-test.js` and the other browser tests. The username import test needs access to the public chess APIs.
+
+## Artwork
+
+The Icy Sea PNGs in public/icy_sea were supplied by the project owner. Move badges in public/grades are adapted from ChessKitty’s MoveBadgeGlyph.svelte, copyright 2026 ChessKitty Contributors, [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html). The Forced badge is original to sq64.

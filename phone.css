@@ -261,9 +261,3 @@
     height: 4px;
   }
 }
-.training .marker .grade.Good {
-  background: #62a343;
-}
-.training .marker .grade.Good svg {
-  stroke-width: 3.5;
-}

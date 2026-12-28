@@ -4,17 +4,17 @@ import { Engine } from "./engine.js";
 import { useEffect, useState, useRef } from "react";
 const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const grades = {
-  Brilliant: ["!!", "#087e81"],
-  Great: ["!", "#2366cc"],
-  Best: ["★", "#288245"],
-  Excellent: ["✓", "#437c37"],
-  Good: ["+", "#557b67"],
-  Book: ["▤", "#936443"],
-  Forced: ["→", "#697987"],
-  Inaccuracy: ["?!", "#a57008"],
-  Mistake: ["?", "#bd5418"],
-  Miss: ["×", "#bb404c"],
-  Blunder: ["??", "#c22840"],
+  Brilliant: ["!!", "#26c2a3"],
+  Great: ["!", "#4c9aff"],
+  Best: ["★", "#7bc646"],
+  Excellent: ["✓", "#9ed96b"],
+  Good: ["+", "#82a87e"],
+  Book: ["▤", "#cca37a"],
+  Forced: ["→", "#afbdca"],
+  Inaccuracy: ["?!", "#f7c948"],
+  Mistake: ["?", "#eb7a1c"],
+  Miss: ["×", "#ff7369"],
+  Blunder: ["??", "#d92d20"],
 };
 export const probability = (cp) => 1 / (1 + Math.exp(-cp / 275));
 export function grade(m, before, after, opening, i) {

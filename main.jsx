@@ -1,3 +1,4 @@
+import { PieceSet } from "./pieces";
 import Account from "./Account";
 import { authReady } from "./identity";
 import { Training } from "./Training";
@@ -12,9 +13,6 @@ import { createRoot } from "react-dom/client";
 import { Chess } from "chess.js";
 import {
   Menu,
-  Trophy,
-  Frown,
-  Handshake,
   ChartNoAxesCombined,
   Eye,
   EyeOff,
@@ -30,7 +28,6 @@ import {
   FlipVertical2,
   Play,
   Infinity as Unlimited,
-  ArrowRight,
   Lightbulb,
   Undo2,
   X,
@@ -51,7 +48,8 @@ import { unlock, soundMove, cue, enableSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
-import Review, { Badge } from "./Review";
+import Review from "./Review";
+import { Badge, ResultCard } from "./PostGame";
 import { timeline, useGrades } from "./analysis";
 import { archive } from "./archive";
 import { puzzleUpdate } from "./strength";
@@ -91,6 +89,7 @@ import { Preferences, Icon, Rating, SoundPreview } from "./Settings";
 import "./learning.css";
 import "./saher.css";
 import "./phone.css";
+import "./postgame.css";
 const phoneScreen = window.matchMedia(
   "(max-width:850px) and (orientation:portrait), (max-width:600px)",
 );
@@ -165,6 +164,22 @@ function route() {
 const resume = restore(route());
 const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
+  // Earlier releases wrote the old Flat default on first visit.
+  const [setName, choosePieces] = state(() => {
+    const old = read("pieceSet", "icy_sea");
+    return old === "flat" && !read("icySeaInstalled", false) ? "icy_sea" : old;
+  });
+  effect(() => {
+    write("pieceSet", setName);
+    write("icySeaInstalled", true);
+  }, [setName]);
+  return (
+    <PieceSet.Provider value={setName}>
+      <Trainer {...{ setName, choosePieces }} />
+    </PieceSet.Provider>
+  );
+}
+function Trainer({ setName, choosePieces }) {
   const [phone, setPhone] = state(phoneScreen.matches);
   effect(() => {
     const update = () => setPhone(phoneScreen.matches);
@@ -232,7 +247,6 @@ function App() {
     [cursor, seek] = state(resume?.moves.length ?? 0),
     [hint, arrow] = state(""),
     [suggestion, suggest] = state(""),
-    [setName, choosePieces] = saved("pieceSet", "flat"),
     [msg, say] = state(""),
     [analysis, result] = state([]),
     [fallback, warn] = state(false),
@@ -1401,7 +1415,6 @@ function App() {
         <Review
           key={report.id + "-" + report.moves.length}
           inert={!!modal || menu}
-          setName={setName}
           phone={phone}
           data={report}
           book={book}
@@ -1459,7 +1472,7 @@ function App() {
                 pre={pre}
                 wrong={wrong?.to}
                 hint={wrong ? "" : hint}
-                {...{ flip, move, enabled, coords, setName }}
+                {...{ flip, move, enabled, coords }}
               />
             </div>
             {!(phone && puzzle) && player(flip ? "b" : "w")}
@@ -1479,7 +1492,6 @@ function App() {
                     setColor,
                     setFlip,
                     setSide,
-                    setName,
                     time,
                     setTime,
                     inc,
@@ -1583,11 +1595,15 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-label={modal}
-            className="panel"
+            className={
+              resultName && modal === resultName
+                ? "panel finish " + resultName
+                : "panel"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="row">
-              <h2>{modal}</h2>
+              {modal !== resultName && <h2>{modal}</h2>}
               <Icon title="Close" onClick={() => show("")}>
                 <X />
               </Icon>
@@ -1695,45 +1711,17 @@ function App() {
                 </div>
               </>
             ) : resultName && modal === resultName ? (
-              <>
-                <div className="result">
-                  <Saher mood={resultName} />
-                  <div>
-                    <strong>
-                      {resultName === "Victory" ? (
-                        <Trophy />
-                      ) : resultName === "Defeat" ? (
-                        <Frown />
-                      ) : (
-                        <Handshake />
-                      )}
-                      {resultReason}
-                    </strong>
-                    <p>{finalWords[resultName]}</p>
-                  </div>
-                </div>
-                {!!moves.length && (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      show("");
-                      openReport(current());
-                    }}
-                  >
-                    Review game <ArrowRight />
-                  </button>
-                )}
-                <div className="rematches">
-                  <button onClick={() => begin(true)}>
-                    <RotateCcw />
-                    Rematch
-                  </button>
-                  <button onClick={() => begin(true, true)}>
-                    Swap colours & replay
-                  </button>
-                  <button onClick={() => reset()}>New game</button>
-                </div>
-              </>
+              <ResultCard
+                data={current()}
+                name={resultName}
+                reason={resultReason}
+                begin={begin}
+                reset={reset}
+                review={() => {
+                  show("");
+                  openReport(current());
+                }}
+              />
             ) : modal === "Clock running" ? (
               <p>Finish this timed game to review saved games.</p>
             ) : modal === "Saved games" ? (

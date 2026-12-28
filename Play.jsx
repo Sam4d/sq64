@@ -1,3 +1,4 @@
+import { PieceSet, pieceUrl } from "./pieces";
 import { catStyle } from "./styles.js";
 import React from "react";
 import {
@@ -25,7 +26,6 @@ export function PlaySetup({
   setColor,
   setFlip,
   setSide,
-  setName,
   time,
   setTime,
   inc,
@@ -35,6 +35,7 @@ export function PlaySetup({
   studyMode,
   loading,
 }) {
+  const setName = React.useContext(PieceSet);
   return (
     <>
       <div className="row">
@@ -97,7 +98,7 @@ export function PlaySetup({
               {c === "random" ? (
                 <Shuffle />
               ) : (
-                <img src={"/" + setName + "/" + c + "K.svg"} />
+                <img src={pieceUrl(setName, c, "k")} />
               )}
               {l}
             </button>

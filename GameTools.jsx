@@ -23,6 +23,7 @@ const keys = [
   "coords",
   "boardPalette",
   "pieceSet",
+  "icySeaInstalled",
   "gameMeter",
   "lines",
 ];

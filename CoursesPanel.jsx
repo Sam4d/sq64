@@ -1,3 +1,4 @@
+import { PieceSet, pieceUrl } from "./pieces";
 import Lines from "./Repertoire";
 import { TrainingLinks } from "./Training";
 import { Charts } from "./Extra";
@@ -32,6 +33,7 @@ const extraPieces = {
   95: "R",
 };
 export function CourseIcon({ id }) {
+  const setName = React.useContext(PieceSet);
   const portrait = 200 + ((id * 17 + 3) % 53) * 50;
   const move = courses[id]?.[2];
   const piece = move
@@ -50,7 +52,7 @@ export function CourseIcon({ id }) {
       <img
         className={id < 53 ? "ivory" : "ink"}
         alt=""
-        src={"/flat/" + (id < 53 ? "w" : "b") + piece + ".svg"}
+        src={pieceUrl(setName, id < 53 ? "w" : "b", piece)}
       />
     </i>
   );

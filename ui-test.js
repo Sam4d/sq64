@@ -32,6 +32,29 @@ for (const mobile of [true, false]) {
     page.getByRole("button", { name: n, exact: true }).first().click();
   await page.goto(process.env.URL);
   await shot("setup");
+  if (mobile) {
+    await page.evaluate(() => {
+      localStorage.setItem("pieceSet", JSON.stringify("flat"));
+      localStorage.removeItem("icySeaInstalled");
+    });
+    await page.reload();
+    await page.waitForSelector('.board .piece[src^="/icy_sea/"]');
+    for (const set of ["flat", "pieces", "polar", "icy_sea"]) {
+      await page
+        .getByRole("button", { name: "Settings", exact: true })
+        .filter({ visible: true })
+        .first()
+        .tap();
+      await page.getByLabel("Pieces", { exact: true }).selectOption(set);
+      await page.waitForFunction(
+        (set) => JSON.parse(localStorage.getItem("pieceSet")) === set,
+        set,
+      );
+      await page.reload();
+      await page.waitForSelector('.board .piece[src^="/' + set + '/"]');
+      assert.equal(await page.locator(".piece").count(), 32);
+    }
+  }
   await click("Stockfish");
   await click("Start game");
   await shot("play");

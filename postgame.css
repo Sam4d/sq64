@@ -1,0 +1,405 @@
+.back .panel.finish {
+  --finish: #ffb545;
+  position: relative;
+  isolation: isolate;
+  width: min(94vw, 410px);
+  max-height: 94dvh;
+  gap: 14px;
+  padding: 21px 22px 14px;
+  border-radius: 23px;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--finish) 14%, transparent),
+      transparent 40%
+    ),
+    var(--surface);
+  box-shadow: 0 24px 90px #0007;
+}
+.finish.Defeat {
+  --finish: #df655b;
+}
+.finish.Draw {
+  --finish: #749ce0;
+}
+.finish > .row:first-child {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.finishHeading {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 9px;
+  text-align: center;
+}
+.finishHeading svg {
+  justify-self: end;
+  width: 29px;
+  height: 29px;
+  color: color-mix(in srgb, var(--finish) 82%, var(--ink));
+}
+.finish .finishHeading h2 {
+  justify-self: start;
+  font-size: 30px;
+  letter-spacing: -1px;
+  font-weight: 850;
+}
+.finishHeading small {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font-size: 13px;
+}
+.duel {
+  display: grid;
+  grid-template-columns: 1fr 92px 1fr;
+  align-items: stretch;
+  flex: none;
+  text-align: center;
+  gap: 3px;
+}
+.contender {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.contender[data-side="w"] {
+  grid-column: 1;
+}
+.contender[data-side="b"] {
+  grid-column: 3;
+}
+.contender > b {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.portraitTile {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 15px;
+  background: #626571;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.portraitTile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+[data-side="b"] .portraitTile {
+  background: #c3c0b8;
+}
+.portraitTile i {
+  position: absolute;
+  bottom: -1px;
+  right: -3px;
+  border-radius: 5px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--surface);
+  background: #fff;
+  box-shadow: 0 0 0 1px #8887;
+}
+[data-side="b"] .portraitTile i {
+  background: #191a1c;
+}
+.portraitTile.won {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--action);
+}
+.portraitTile svg {
+  position: absolute;
+  top: -12px;
+  left: -10px;
+  width: 23px;
+  height: 23px;
+  transform: rotate(-24deg);
+  color: var(--action);
+  stroke: #835117;
+  stroke-width: 1.4;
+}
+.duel .scoreline {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 0 6px;
+}
+.duel strong {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scoreline strong {
+  font-size: 24px;
+}
+.scoreline small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.finish .duel {
+  margin-top: 6px;
+}
+.quickGrades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 10px 0;
+  border-block: 1px solid var(--border);
+  gap: 4px;
+}
+.quickGrades > div,
+.quickGrades span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.quickGrades > div {
+  flex-direction: column;
+}
+.quickGrades span {
+  font-size: 16px;
+  font-weight: 750;
+}
+.quickGrades small {
+  font-size: 12px;
+}
+.finishNote {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.finishNote .cat.model {
+  width: 58px;
+  height: 58px;
+}
+.finishNote p {
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 520;
+}
+.finish .primary {
+  width: 100%;
+  font-size: 16px;
+  min-height: 49px;
+}
+.finish .again,
+.reviewStart {
+  display: flex;
+  gap: 9px;
+}
+.finish .again button,
+.reviewStart button {
+  flex: 1;
+  min-height: 43px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.finish .again button,
+.reviewStart button:not(.primary) {
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+.finish .swapSide {
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: -6px;
+}
+.finish .swapSide svg {
+  width: 16px;
+}
+.review .showStats {
+  overflow: hidden;
+  gap: 8px;
+}
+.review .showStats .summary {
+  min-height: 0;
+  padding: 18px 17px;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.review .showStats .summary > * {
+  flex-shrink: 0;
+}
+.showStats .tabs {
+  position: static;
+}
+.showStats .trendCaption {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+}
+.trendCaption b {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trendCaption small {
+  font-size: 12px;
+  flex: none;
+}
+.review .showStats .graph {
+  height: clamp(80px, 12dvh, 120px);
+  margin-top: -6px;
+  border: 1px solid var(--border);
+}
+.review .graph button {
+  padding: 0;
+  min-width: 0;
+}
+.review .graph button i {
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.review .graph button.focus:after {
+  left: 50%;
+}
+.classRow {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr 1fr;
+  align-items: center;
+  text-align: center;
+  min-height: 36px;
+  font-size: 14px;
+}
+.classRow + .classRow,
+.phaseTable .stat + .stat {
+  border-top: 1px solid var(--border);
+}
+.classRow > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 122px;
+  justify-self: center;
+  font-weight: 550;
+}
+.classRow .grade {
+  height: 28px;
+  width: 28px;
+}
+.classRow > button {
+  font-size: 15px;
+  font-weight: 720;
+  min-height: 36px;
+  border-radius: 7px;
+}
+.classRow > button:not(:disabled) {
+  color: var(--accent);
+}
+.classRow:first-child,
+.phaseTable .stat:first-child {
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 32px;
+}
+.classRow.unused {
+  color: var(--muted);
+}
+.classRow.unused .grade {
+  opacity: 0.75;
+}
+.phaseTable {
+  background: var(--raised);
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+.phaseTable .stat {
+  min-height: 50px;
+}
+.phaseTable .stat span {
+  display: grid;
+  gap: 2px;
+}
+.phaseTable small {
+  font-size: 12px;
+}
+.review .summary > small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app main.review.overview {
+    display: flex;
+    align-items: stretch;
+    padding: 0 8px 5px;
+    justify-content: center;
+  }
+  .app main.review.overview section {
+    display: none;
+  }
+  .app main.review.overview .showStats {
+    width: min(100%, 530px);
+    height: 100%;
+    padding: 0;
+    gap: 5px;
+  }
+  .review .showStats .tabs button[aria-label="Back"] {
+    flex: 0 0 39px;
+  }
+  .review .showStats .summary {
+    padding: 16px 12px;
+    gap: 11px;
+  }
+  .review .showStats .graph {
+    height: 88px;
+  }
+  .review .showStats .classRow button {
+    min-height: 40px;
+  }
+  .reviewStart button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 370px), (max-height: 660px) {
+  .back .panel.finish {
+    gap: 10px;
+    padding: 14px 12px 8px;
+  }
+  .finish .finishHeading h2 {
+    font-size: 25px;
+  }
+  .portraitTile {
+    width: 48px;
+    height: 48px;
+  }
+  .duel {
+    grid-template-columns: 1fr 72px 1fr;
+  }
+  .duel strong {
+    font-size: 19px;
+  }
+  .quickGrades small {
+    font-size: 11px;
+  }
+  .finishNote p {
+    font-size: 13px;
+  }
+  .finishNote .cat.model {
+    height: 48px;
+    width: 48px;
+  }
+  .classRow > span {
+    width: 108px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
