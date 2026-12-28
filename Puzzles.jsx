@@ -1,7 +1,8 @@
 import React from "react";
 import { Lightbulb, ArrowRight, RotateCcw } from "lucide-react";
 import { Select } from "./Settings";
-import { sides } from "./rules";
+import { getPack, packCount, packFor, choosePuzzle } from "./puzzleBank.js";
+import { sides, read, write } from "./rules";
 import { Chess } from "chess.js";
 export function personalPuzzles(games) {
   const items = [];
@@ -40,6 +41,21 @@ const themes = [
   "middlegame",
   "endgame",
   "rookEndgame",
+  "quietMove",
+  "defensiveMove",
+  "kingsideAttack",
+  "queensideAttack",
+  "mateIn3",
+  "advancedPawn",
+  "promotion",
+  "attraction",
+  "deflection",
+  "discoveredCheck",
+  "clearance",
+  "exposedKing",
+  "zugzwang",
+  "pawnEndgame",
+  "bishopEndgame",
 ];
 export function PuzzlePanel({
   planTools,
@@ -61,6 +77,8 @@ export function PuzzlePanel({
   today,
   session,
   failed,
+  loading,
+  error,
 }) {
   return (
     <>
@@ -137,13 +155,21 @@ export function PuzzlePanel({
           </small>
           <div className="row practiceBtns">
             {!solved && (
-              <button className="secondary" disabled={auto} onClick={hintMe}>
+              <button
+                className="secondary"
+                disabled={auto || loading}
+                onClick={hintMe}
+              >
                 <Lightbulb />
                 {hint ? hintLabel : "Hint"}
               </button>
             )}
-            <button className="primary" onClick={() => nextPuzzle()}>
-              Next puzzle <ArrowRight />
+            <button
+              className="primary"
+              disabled={loading}
+              onClick={() => nextPuzzle()}
+            >
+              {loading ? "Loading…" : "Next puzzle"} <ArrowRight />
             </button>
           </div>
           {!!missed.length && (
@@ -158,58 +184,101 @@ export function PuzzlePanel({
             </button>
           )}
         </>
-      ) : (
+      ) : loading ? (
         "Loading…"
+      ) : null}
+      {error && (
+        <button role="alert" onClick={() => nextPuzzle()}>
+          {error} · Retry
+        </button>
       )}
     </>
   );
 }
 
-export function puzzlePicker({
+export function usePuzzlePicker({
   theme,
   rating,
   personal,
-  pool,
   missed,
   due,
-  candidates,
   task,
-  scheduleSet,
-  schedule,
   review,
   seen,
   reset,
+  puzzle,
+  shared,
 }) {
-  function nextPuzzle(t = theme, r = rating, retry = false, shared) {
-    if (shared) {
-      loadPuzzle(shared);
-      return;
+  const [loading, wait] = React.useState(false),
+    [error, fail] = React.useState("");
+  const token = React.useRef(0);
+  const repeats = React.useMemo(() => new Set(seen), [seen]);
+  React.useEffect(() => {
+    if (puzzle && !task) {
+      const id = shared.current.get("puzzle");
+      shared.current.delete("puzzle");
+      nextPuzzle(
+        theme === "My mistakes" && !personal.length ? "All themes" : theme,
+        rating,
+        false,
+        id,
+      );
     }
-    let choices =
-      t === "My mistakes"
-        ? personal
-        : pool.filter((a) => t === "All themes" || a[3].split(" ").includes(t));
-    if (retry || t === "All themes") {
-      const queue = retry ? missed : due;
-      const next = queue
-        .map((id) => candidates.find((a) => a[4] === id))
-        .filter(Boolean);
-      const item = next.find((a) => a[4] !== task?.id) || (retry && next[0]);
-      if (item) {
-        if (missed.includes(item[4]))
-          review([...missed.filter((id) => id !== item[4]), item[4]]);
-        loadPuzzle(item);
-        return;
+    return () => {
+      token.current++;
+    };
+  }, [puzzle, task]);
+  async function nextPuzzle(t = theme, r = rating, retry = false, sharedId) {
+    const ticket = ++token.current;
+    wait(true);
+    fail("");
+    try {
+      const queue = retry ? missed : t === "All themes" ? due : [];
+      const own = new Map(personal.map((row) => [row[4], row]));
+      const available = (id) => !id.startsWith("game-") || own.has(id);
+      const id =
+        sharedId ||
+        queue.find((id) => id !== task?.id && available(id)) ||
+        (retry && queue.find(available));
+      if (id) {
+        const item =
+          own.get(id) ??
+          (await getPack(packFor(id))).find((row) => row[4] === id);
+        if (ticket !== token.current) return;
+        if (item) {
+          if (missed.includes(id))
+            review([...missed.filter((k) => k !== id), id]);
+          loadPuzzle(item);
+          return;
+        }
       }
+      const turn =
+        Math.abs(Math.trunc(read("puzzleBatch", 0))) % (12 * packCount);
+      const pack = Math.floor(turn / 12) % packCount;
+      let item;
+      if (t === "My mistakes")
+        item = choosePuzzle(personal, "All themes", r, repeats, task?.id);
+      else {
+        let rows;
+        try {
+          rows = await getPack(pack);
+        } catch {
+          // Stay playable offline when the next pack hasn't been downloaded yet.
+          rows = await getPack((pack + packCount - 1) % packCount).catch(() =>
+            getPack(0),
+          );
+        }
+        if (ticket !== token.current) return;
+        item = choosePuzzle(rows, t, r, repeats, task?.id);
+        if (item) write("puzzleBatch", (turn + 1) % (12 * packCount));
+      }
+      if (!item) throw Error();
+      loadPuzzle(item);
+    } catch {
+      if (ticket === token.current) fail("Puzzle unavailable");
+    } finally {
+      if (ticket === token.current) wait(false);
     }
-    if (!choices.length) return;
-    const ids = new Set(seen);
-    let fresh = choices.filter((a) => !ids.has(a[4]) && a[4] !== task?.id);
-    if (fresh.length) choices = fresh;
-    const item = choices
-      .map((a) => [Math.abs((a[2] ?? r) - r) + Math.random() * 180, a])
-      .sort((a, b) => a[0] - b[0])[0][1];
-    loadPuzzle(item);
   }
   function loadPuzzle([f, m, level, tags, id, baseline]) {
     if (level === null) {
@@ -222,5 +291,5 @@ export function puzzlePicker({
     g.move(first);
     reset(g.fen(), g.turn(), { line, id, level, tags, first: g.history()[0] });
   }
-  return nextPuzzle;
+  return { nextPuzzle, loading, error };
 }

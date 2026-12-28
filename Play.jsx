@@ -199,14 +199,19 @@ export function useTurns({
 }) {
   effect(() => {
     if (!active || !time || end || over || waiting) return;
+    let timer;
     function tick() {
       const rest = timeLeft(bank.current[turn], stamp.current);
       clock({ ...bank.current, [turn]: rest });
       if (rest <= 0) expire();
+      else
+        timer = setTimeout(
+          tick,
+          Math.ceil((rest - Math.ceil(rest) + 1) * 1000),
+        );
     }
     tick();
-    const timer = setInterval(tick, 150);
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [active, time, turn, end, over, game, waiting]);
   effect(() => {
     if (!premove || turn !== side || !active || outcome) return;
@@ -260,19 +265,26 @@ export function useTurns({
     function stock() {
       stop = playStock(game, depth, elo, deliver);
     }
-    if (engine === "Maia")
-      human(game, elo, elo).then((m) => {
-        if (cancelled) return;
-        if (m) {
-          warn(false);
-          deliver(m);
-        } else {
-          warn(true);
-          stock();
-        }
-      });
-    else stock();
+    // Let the board paint the drop before generating a move list.
+    const launch = setTimeout(
+      () => {
+        if (engine === "Maia")
+          human(game, elo, elo).then((m) => {
+            if (cancelled) return;
+            if (m) {
+              warn(false);
+              deliver(m);
+            } else {
+              warn(true);
+              stock();
+            }
+          });
+        else stock();
+      },
+      time && bank.current[turn] < 2 ? 0 : 24,
+    );
     return () => {
+      clearTimeout(launch);
       cancelled = true;
       clearTimeout(timer);
       stop?.();

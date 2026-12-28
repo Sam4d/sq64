@@ -1,0 +1,181 @@
+.extraActions > div,
+.candidates,
+.branches {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.extraActions > summary {
+  display: none;
+}
+.extraActions button,
+.candidates .row button {
+  background: var(--raised);
+  min-height: 42px;
+  flex: 1;
+}
+.quiet .extraActions > summary {
+  display: list-item;
+  text-align: center;
+  cursor: pointer;
+  padding: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.quiet .panel > .primary:not(:disabled):has(svg),
+.quiet .panel > .primary:disabled:has(svg) {
+  color: var(--ink);
+  background: var(--raised);
+  border: none;
+  box-shadow: none;
+  min-height: 42px;
+}
+.quiet .panel > .moves:not(:empty) {
+  display: flex;
+  max-height: none;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.quiet .panel > .moves button {
+  width: auto;
+  flex: none;
+  min-height: 40px;
+  border: 0;
+}
+.quiet .panel > .moves button:disabled {
+  opacity: 1;
+}
+.quiet .panel > .controls {
+  justify-content: center;
+}
+.quiet .panel > .controls .icon {
+  margin-left: 0;
+}
+.candidates {
+  border-block: 1px solid var(--border);
+  padding: 10px 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.candidates select {
+  min-width: 0;
+  width: auto;
+  padding: 6px;
+  font-size: 13px;
+}
+.continuation {
+  display: flex;
+  align-items: center;
+  overflow: auto;
+  background: var(--raised);
+  border-radius: 8px;
+}
+.continuation .scorePreview {
+  background: var(--selected);
+  padding: 0 7px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 13px;
+}
+.continuation button,
+.branches button {
+  padding: 0 7px;
+  min-height: 40px;
+  flex: none;
+  font-size: 13px;
+}
+.continuation button:hover,
+.branches button:hover {
+  background: var(--selected);
+}
+.branches {
+  max-height: 128px;
+  overflow: auto;
+}
+.branches button {
+  justify-content: start;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app main.quiet {
+    --w: min(
+      100vw,
+      530px,
+      max(242px, calc(100dvh - 330px - env(safe-area-inset-bottom)))
+    );
+    padding-inline: 0;
+    gap: 0;
+  }
+  main.quiet section {
+    align-self: start;
+  }
+  main.quiet .frame.plain {
+    padding: 0;
+    display: block;
+  }
+  main.quiet .board {
+    border-radius: 0;
+  }
+  main.quiet .player {
+    padding-inline: 9px;
+  }
+  main.quiet aside {
+    padding: 5px 8px;
+  }
+  main.quiet .panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  main.quiet .panel > .primary,
+  main.quiet .panel > .extraActions {
+    grid-column: span 1;
+  }
+  main.quiet .panel > .extraActions[open] {
+    grid-column: 1/-1;
+  }
+  main.quiet .panel > .muted {
+    display: none;
+  }
+}
+.extraActions {
+  padding: 0;
+  border: none;
+  min-width: 0;
+  background: transparent;
+}
+.quiet .extraActions > summary:hover,
+.studyLink:hover {
+  color: var(--accent);
+}
+.studyLink {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+  padding-block: 10px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  main.quiet .panel > .extraActions {
+    grid-column: 1/-1;
+  }
+  main.quiet .panel > .moves:not(:empty) {
+    grid-row: 3;
+  }
+  main.study .panel > .candidates {
+    order: -1;
+    border-top: none;
+    padding-top: 0;
+    gap: 5px;
+  }
+  main.study .candidates > .row:first-child {
+    order: 1;
+  }
+  main.study .candidates > .row:last-of-type {
+    order: 2;
+  }
+  main.study .panel {
+    padding: 9px;
+  }
+  main.study .panel > .candidates > small {
+    font-size: 11px;
+  }
+}

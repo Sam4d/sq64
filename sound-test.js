@@ -119,6 +119,8 @@ try {
     await p.getByRole("checkbox", { name: "Move sounds" }).uncheck();
     await p.keyboard.press("Escape");
     const count = await p.evaluate(() => hits.length);
+    if (!(await p.getByText("Offer draw").isVisible()))
+      await p.locator(".extraActions summary").click();
     await button("Offer draw");
     assert.equal(await p.evaluate(() => hits.length), count);
     await button("Settings");

@@ -372,6 +372,14 @@ export default function Review({ phone, data, book, coords, close, inert }) {
                 ? "Engine unavailable"
                 : chart.length + " / " + history.length + " moves"}
             </small>
+            <a
+              className="studyLink"
+              href={"?fen=" + encodeURIComponent(game.fen()) + "#coach"}
+              target="_blank"
+              rel="noopener"
+            >
+              Analyze ↗
+            </a>
             <button
               onClick={() => {
                 change(depth === 11 ? 16 : 11);

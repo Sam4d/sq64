@@ -22,6 +22,7 @@ const keys = [
   "sound",
   "coords",
   "boardPalette",
+  "puzzleBatch",
   "pieceSet",
   "icySeaInstalled",
   "gameMeter",

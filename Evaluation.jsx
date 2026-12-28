@@ -10,6 +10,8 @@ export function Evaluation({ score, game, flip, live = false, draw = false }) {
   const [sample, update] = useState(null);
   const fen = game.fen();
   const previous = useRef(0);
+  const analysis = useRef(null);
+  useEffect(() => () => analysis.current?.dispose(), []);
   const terminal = useMemo(
     () =>
       game.isCheckmate()
@@ -23,18 +25,19 @@ export function Evaluation({ score, game, flip, live = false, draw = false }) {
   );
   useEffect(() => {
     if (!live || terminal !== null) return;
-    const engine = new Engine();
+    const engine = (analysis.current ??= new Engine());
+    let cancel;
     const timer = setTimeout(
       () =>
-        engine.search(fen, 12, 20, 1, 210, (_, lines) => {
+        (cancel = engine.search(fen, 12, 20, 1, 210, (_, lines) => {
           if (lines[0])
             update({ fen, cp: lines[0].cp * (game.turn() === "w" ? 1 : -1) });
-        }),
+        })),
       100,
     );
     return () => {
       clearTimeout(timer);
-      engine.dispose();
+      cancel?.();
     };
   }, [live, fen]);
   const cp = draw

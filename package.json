@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node test.js",
     "build": "vite build && node offline.js",
-    "dev": "vite"
+    "dev": "vite",
+    "test:puzzles": "node verify-puzzles.js"
   },
   "keywords": [],
   "author": "",

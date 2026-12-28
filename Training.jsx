@@ -1,3 +1,4 @@
+import { getPack } from "./puzzleBank.js";
 import { soundMove } from "./sound";
 import React, { useState, useEffect, useMemo } from "react";
 import { Chess } from "chess.js";
@@ -183,22 +184,28 @@ function Trial({ session, lesson, close }) {
   const plan = usePlan(g);
   useEffect(() => {
     if (!rush) return;
-    fetch("/puzzles.json")
-      .then((r) => r.json())
+    getPack(0)
       .then((rows) => {
-        const list = rows
-          .filter((a) => a[3].includes("mateIn1"))
-          .map((a) => {
-            const b = new Chess(a[0]),
-              [first, answer] = a[1].split(" ");
-            b.move(first);
-            return { base: b.fen(), answer, note: "Mate in one." };
-          });
+        const list = rows.filter((a) => a[3].includes("mateIn1"));
         for (let k = list.length - 1; k > 0; k--) {
           const j = Math.floor(Math.random() * (k + 1));
           [list[k], list[j]] = [list[j], list[k]];
         }
-        load(list);
+        // A rush only needs the current position. Avoid replaying the entire pack up front.
+        load(
+          list.map((a) => {
+            const [first, answer] = a[1].split(" ");
+            return {
+              get base() {
+                const b = new Chess(a[0]);
+                b.move(first);
+                return b.fen();
+              },
+              answer,
+              note: "Mate in one.",
+            };
+          }),
+        );
         start(Date.now() + 180000);
       })
       .catch(() => say("Puzzles unavailable offline."));

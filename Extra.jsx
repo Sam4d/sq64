@@ -113,7 +113,7 @@ export function Storage() {
           }
         }}
       >
-        Download offline pack · 31 MB
+        Download offline pack · 38 MB
       </button>
       <small>{note}</small>
     </>

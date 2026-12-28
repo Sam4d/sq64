@@ -4,6 +4,13 @@ import React, { useState, useRef, useMemo } from "react";
 import { PencilLine, Eraser, Check } from "lucide-react";
 import { Chess } from "chess.js";
 const letters = "abcdefgh";
+const whiteSquares = Array.from(
+  { length: 64 },
+  (_, i) => letters[i % 8] + (8 - (i >> 3)),
+);
+const blackSquares = [...whiteSquares].reverse();
+const ordinal = Object.fromEntries(whiteSquares.map((s, i) => [s, i]));
+
 export const pieceName = {
   r: "rook",
   b: "bishop",
@@ -17,7 +24,7 @@ export function usePlan(position) {
   const [marks, mark] = useState([]);
   React.useLayoutEffect(() => {
     setDrawing(false);
-    mark([]);
+    if (marks.length) mark([]);
   }, [position]);
   React.useEffect(() => {
     function escape(e) {
@@ -119,6 +126,20 @@ const Surface = React.memo(function Surface({
   const [selected, select] = useState(null),
     [promo, promote] = useState(null);
   const start = useRef(null);
+  const boardRef = useRef(null);
+  const dropped = useRef(null);
+  const squares = flip ? blackSquares : whiteSquares;
+  const checked = useMemo(() => (game.inCheck() ? game.turn() : null), [game]);
+  // Keep manual drops on the destination through the React commit. A
+  // rejected move or a queued premove still returns to its source.
+  React.useLayoutEffect(() => {
+    const a = dropped.current;
+    if (!a) return;
+    dropped.current = null;
+    if (a.el.dataset.square === a.s) a.el.style.transform = a.original;
+    a.el.classList.remove("held");
+  });
+
   const marking = useRef(null);
   const [preview, draw] = useState("");
   const { drawing, marks, mark } = plan;
@@ -162,14 +183,13 @@ const Surface = React.memo(function Surface({
         .board()
         .flat()
         .filter(Boolean)
-        .sort((a, b) => keys[a.square].localeCompare(keys[b.square])),
+        .sort(
+          (a, b) =>
+            ordinal[keys[a.square].slice(0, 2)] -
+            ordinal[keys[b.square].slice(0, 2)],
+        ),
     };
   }, [game, moves]);
-  const squares = Array.from(
-    { length: 64 },
-    (_, i) => letters[i % 8] + (8 - (i >> 3)),
-  );
-  if (flip) squares.reverse();
   const legal = useMemo(() => {
     if (!selected) return [];
     if (!waiting)
@@ -196,7 +216,7 @@ const Surface = React.memo(function Surface({
     select(null);
   }
   function choose(s, e) {
-    if (promo || (e && !e.isPrimary)) return;
+    if (promo || (e && !e.isPrimary) || start.current) return;
     if (drawing || e?.button === 2) {
       select(null);
       if (!e) {
@@ -223,6 +243,8 @@ const Surface = React.memo(function Surface({
     if (e) {
       e.currentTarget.setPointerCapture(e.pointerId);
       start.current = {
+        id: e.pointerId,
+        bounds: boardRef.current.getBoundingClientRect(),
         el: e.currentTarget.parentNode.querySelector(
           '[data-square="' + s + '"]',
         ),
@@ -235,7 +257,7 @@ const Surface = React.memo(function Surface({
     select(!e && selected === s ? null : s);
   }
   function locate(e) {
-    let r = e.currentTarget.getBoundingClientRect();
+    const r = start.current?.bounds ?? boardRef.current.getBoundingClientRect();
     return {
       x: ((e.clientX - r.x) * 8) / r.width,
       y: ((e.clientY - r.y) * 8) / r.height,
@@ -249,29 +271,49 @@ const Surface = React.memo(function Surface({
     }
     start.current = null;
   }
-  return (
-    <div
-      className={"board" + (drawing ? " planning" : "")}
-      onContextMenu={(e) => e.preventDefault()}
-      onPointerMove={(e) => {
+  React.useLayoutEffect(() => {
+    const board = boardRef.current;
+    // Pointer capture routes the stream here even when the finger leaves
+    // the board. No layout reads or React updates on a piece drag.
+    function track(e) {
+      const a = start.current;
+      if (!a) {
         const pending = marking.current;
         if (pending?.id === e.pointerId) {
           const to = at(e);
           draw(to && to !== pending.square ? pending.square + to : "");
-          return;
         }
-        const a = start.current;
-        if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 4) {
-          if (!a.drag) {
-            a.original = a.el.style.transform;
-            a.el.classList.add("held");
-            a.drag = true;
-          }
-          const { x, y } = locate(e);
-          a.el.style.transform =
-            "translate3d(" + (x - 0.5) * 100 + "%," + (y - 0.5) * 100 + "%,0)";
-        }
-      }}
+        return;
+      }
+      if (a.id !== e.pointerId) return;
+      if (!a.drag) {
+        if ((e.clientX - a.x) ** 2 + (e.clientY - a.y) ** 2 <= 16) return;
+        a.original = a.el.style.transform;
+        a.el.classList.add("held");
+        a.drag = true;
+      }
+      const r = a.bounds;
+      const x = ((e.clientX - r.left) * 800) / r.width - 50,
+        y = ((e.clientY - r.top) * 800) / r.height - 50;
+      a.el.style.transform = "translate3d(" + x + "%," + y + "%,0)";
+    }
+    function refresh() {
+      if (start.current) start.current.bounds = board.getBoundingClientRect();
+    }
+    board.addEventListener("pointermove", track, { passive: true });
+    window.addEventListener("resize", refresh);
+    window.addEventListener("scroll", refresh, true);
+    return () => {
+      board.removeEventListener("pointermove", track);
+      window.removeEventListener("resize", refresh);
+      window.removeEventListener("scroll", refresh, true);
+    };
+  }, [flip]);
+  return (
+    <div
+      ref={boardRef}
+      className={"board" + (drawing ? " planning" : "")}
+      onContextMenu={(e) => e.preventDefault()}
       onPointerCancel={() => {
         release();
         marking.current = null;
@@ -286,7 +328,7 @@ const Surface = React.memo(function Surface({
           marking.current = null;
           return;
         }
-        if (!start.current) return;
+        if (start.current?.id !== e.pointerId) return;
         const { x, y } = locate(e),
           s =
             x >= 0 && x < 8 ? squares[Math.floor(y) * 8 + Math.floor(x)] : null;
@@ -294,8 +336,17 @@ const Surface = React.memo(function Surface({
           start.current.drag ||
           Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) >
             4;
-        if (drag && legal.some((m) => m.to === s)) play(s);
-        else if (start.current.toggle || drag) {
+        if (drag && legal.some((m) => m.to === s)) {
+          if (
+            start.current.drag &&
+            !waiting &&
+            !legal.some((m) => m.to === s && m.promotion)
+          ) {
+            dropped.current = start.current;
+            start.current = null;
+          }
+          play(s);
+        } else if (start.current.toggle || drag) {
           if (!waiting && drag && s && s !== start.current.s) cue("illegal");
           select(null);
         }
@@ -327,9 +378,7 @@ const Surface = React.memo(function Surface({
               ((i + (i >> 3)) % 2 ? "dark " : "") +
               ([last?.to, last?.from].includes(s) ? "recent " : "") +
               (enabled && s === selected ? "chosen " : "") +
-              (game.inCheck() && p?.type === "k" && p.color === game.turn()
-                ? "check"
-                : "")
+              (checked && p?.type === "k" && p.color === checked ? "check" : "")
             }
             onPointerDown={(e) => choose(s, e)}
             onClick={(e) => {
@@ -344,7 +393,7 @@ const Surface = React.memo(function Surface({
       })}
       {pieces.map((p) => {
         const s = p.square,
-          i = squares.indexOf(s);
+          i = flip ? 63 - ordinal[s] : ordinal[s];
         return (
           <img
             alt=""

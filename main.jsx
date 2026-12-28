@@ -81,7 +81,7 @@ import {
   explainAlternative,
   startLesson,
 } from "./CoursesPanel";
-import { PuzzlePanel, personalPuzzles, puzzlePicker } from "./Puzzles";
+import { PuzzlePanel, personalPuzzles, usePuzzlePicker } from "./Puzzles";
 import { SavedGames } from "./GameTools";
 
 import { PlaySetup, useTurns } from "./Play";
@@ -89,6 +89,8 @@ import { Preferences, Icon, Rating, SoundPreview } from "./Settings";
 import "./learning.css";
 import "./saher.css";
 import "./phone.css";
+import { StudyTools, useStudy } from "./StudyTools";
+import "./focus.css";
 import "./postgame.css";
 const phoneScreen = window.matchMedia(
   "(max-width:850px) and (orientation:portrait), (max-width:600px)",
@@ -253,7 +255,6 @@ function Trainer({ setName, choosePieces }) {
     [thinking, busy] = state(false);
   const [missed, review] = saved("missed", []);
   const [book, library] = state({}),
-    [pool, puzzles] = state([]),
     [theme, filter] = state("All themes"),
     [task, assign] = state(null),
     [done, complete] = saved("done", []),
@@ -288,22 +289,25 @@ function Trainer({ setName, choosePieces }) {
   const [session, dailyMode] = state(false),
     [attempts, count] = state(0);
   const today = Array.isArray(daily[dayKey()]) ? daily[dayKey()] : [];
-  const due = reviewQueue(
-    [
-      ...new Set([
-        ...missed,
-        ...Object.keys(schedule).filter(
-          (k) => schedule[k]?.streak > 0 && schedule[k]?.streak < 4,
-        ),
-      ]),
-    ],
-    schedule,
+  const due = useMemo(
+    () =>
+      reviewQueue(
+        [
+          ...new Set([
+            ...missed,
+            ...Object.keys(schedule).filter(
+              (k) => schedule[k]?.streak > 0 && schedule[k]?.streak < 4,
+            ),
+          ]),
+        ],
+        schedule,
+      ),
+    [schedule, missed, tab, task],
   );
   const personal = useMemo(
     () => (tab === "Puzzles" ? personalPuzzles(games) : []),
     [games, tab],
   );
-  const candidates = useMemo(() => [...personal, ...pool], [personal, pool]);
   effect(() => trackMaia(progress), []);
   effect(() => {
     if (tab === "Courses" || tab === "Puzzles")
@@ -570,14 +574,27 @@ function Trainer({ setName, choosePieces }) {
     document.documentElement.dataset.mode = night ? "dark" : "light";
   }, [night]);
   const log = useRef();
-  const opening = useMemo(
-    () =>
-      history
-        .map((_, i) => book[history.slice(0, i + 1).join(" ")])
-        .filter(Boolean)
-        .at(-1),
-    [history, book],
-  );
+  const explorer = useMemo(() => {
+    const rows = [];
+    if (!coach || base !== initial) return rows;
+    const prefix = history.length ? history.join(" ") + " " : "";
+    const q = search.toLowerCase();
+    for (const p in book) {
+      if (!p.startsWith(prefix)) continue;
+      if (book[p].join(" ").toLowerCase().includes(q)) rows.push([p, book[p]]);
+      if (rows.length === 30) break;
+    }
+    return rows;
+  }, [coach, history, search, book, base]);
+  const opening = useMemo(() => {
+    let key = "",
+      last;
+    for (const san of history) {
+      key += (key ? " " : "") + san;
+      if (book[key]) last = book[key];
+    }
+    return last;
+  }, [history, book]);
   effect(() => {
     document.querySelector("main:not(.review) aside")?.scrollTo(0, 0);
   }, [tab, task, active]);
@@ -588,32 +605,16 @@ function Trainer({ setName, choosePieces }) {
       .catch(() => say("Opening library unavailable."));
   }, []);
   effect(() => {
-    if (puzzle && !pool.length)
-      fetch("/puzzles.json")
-        .then((r) => r.json())
-        .then(puzzles)
-        .catch(() => say("Could not load puzzles. Please reload."));
-  }, [puzzle]);
-  effect(() => {
-    if (puzzle && pool.length && !task && shared.current.has("puzzle")) {
-      const item = pool.find((a) => a[4] === shared.current.get("puzzle"));
-      shared.current.delete("puzzle");
-      if (item) {
-        nextPuzzle(theme, rating, false, item);
-        return;
-      }
-    }
-    if (puzzle && pool.length && !task)
-      nextPuzzle(
-        theme === "My mistakes" && !personal.length ? "All themes" : theme,
-      );
-  }, [pool, puzzle, task]);
-  effect(() => {
     const box = log.current,
       btn = box?.children[cursor - 1];
     if (!btn) return;
-    box.scrollTop = btn.offsetTop - box.offsetTop - box.clientHeight / 2;
-    box.scrollLeft = btn.offsetLeft - box.offsetLeft - box.clientWidth / 2;
+    const frame = requestAnimationFrame(() => {
+      if (box.scrollWidth > box.clientWidth)
+        box.scrollLeft = btn.offsetLeft - box.offsetLeft - box.clientWidth / 2;
+      if (box.scrollHeight > box.clientHeight)
+        box.scrollTop = btn.offsetTop - box.offsetTop - box.clientHeight / 2;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [moves, cursor, grades]);
   function navigateMoves(next) {
     const m = all[next > cursor ? next - 1 : cursor - 1];
@@ -628,7 +629,26 @@ function Trainer({ setName, choosePieces }) {
     result([]);
     busy(false);
   }
+  const [branches, branch] = state([]);
+  function saveBranch(next) {
+    const key = moves.join(" "),
+      target = next.join(" ");
+    if (!moves.length || key === target) return;
+    branch((old) =>
+      [
+        { key, moves, all },
+        ...old.filter((line) => line.key !== key && line.key !== target),
+      ].slice(0, 12),
+    );
+  }
+  function explore(next, restoring = false) {
+    clear();
+    if (past || restoring) saveBranch(next);
+    record(next);
+    seek(next.length);
+  }
   function reset(f = initial, c = "w", t = null) {
+    branch([]);
     clear();
     show("");
     setColor(c);
@@ -717,11 +737,15 @@ function Trainer({ setName, choosePieces }) {
       stamp.current = now;
     }
     clear();
-    let a = new Chess(game.fen()).move(m);
+    const a = new Chess(game.fen()).move(m);
+    // Preserve the verbose move for timeline() instead of making it twice.
+    previous.current = [...visible, a];
     // A live checkmate is announced once by the result effect.
     if (!(active || setup) || !a.san.endsWith("#"))
       soundMove(a, a.color === side);
-    record([...moves.slice(0, cursor), a.lan]);
+    const next = [...moves.slice(0, cursor), a.lan];
+    if (coach && past && moves[cursor] !== a.lan) saveBranch(next);
+    record(coach && past && moves[cursor] === a.lan ? moves : next);
     seek(cursor + 1);
   }
   function move(m, approved = false) {
@@ -921,20 +945,22 @@ function Trainer({ setName, choosePieces }) {
       if (puzzle) miss();
     } else busy(true);
   }
-  const nextPuzzle = puzzlePicker({
+  const {
+    nextPuzzle,
+    loading: puzzleLoading,
+    error: puzzleError,
+  } = usePuzzlePicker({
     theme,
     rating,
     personal,
-    pool,
     missed,
     due,
-    candidates,
     task,
-    scheduleSet,
-    schedule,
     review,
     seen,
     reset,
+    puzzle,
+    shared,
   });
   const libraryState = useRef({});
   function lesson(i, sequence) {
@@ -1008,8 +1034,23 @@ function Trainer({ setName, choosePieces }) {
     return () => clearTimeout(timer);
   }, [pet]);
   const taps = useRef(0);
-  const advice =
-    active && turn !== side && engine === "Maia" && typeof loading === "number"
+  const quiet = active && tab === "Play" && !outcome;
+  const quietIdle =
+    quiet &&
+    !msg &&
+    !hint &&
+    !thinking &&
+    !waiting &&
+    !fallback &&
+    !premove &&
+    !plan.drawing &&
+    !pet;
+  const advice = quietIdle
+    ? ""
+    : active &&
+        turn !== side &&
+        engine === "Maia" &&
+        typeof loading === "number"
       ? "Loading Maia · " +
         loading +
         "%" +
@@ -1039,7 +1080,7 @@ function Trainer({ setName, choosePieces }) {
                   (puzzle
                     ? nudge(game, cursor + (task?.level ?? 0))
                     : coach
-                      ? "Play both sides, load a position, or ask me to find the strongest move."
+                      ? "Try a Stockfish line below. I’ll keep your other lines handy, even the questionable ones."
                       : setup
                         ? coached
                           ? "I’ll grade every move. Yes, even the ones you call “creative.”"
@@ -1047,6 +1088,12 @@ function Trainer({ setName, choosePieces }) {
                         : outcome
                           ? "Let’s review the turning points together."
                           : nudge(game, cursor)));
+  const studyResult = useStudy(
+    coach ? game.fen() : "",
+    coach && !over && !report,
+    depth,
+    lines,
+  );
   const historyPanel =
     setup || training ? null : (
       <>
@@ -1072,7 +1119,12 @@ function Trainer({ setName, choosePieces }) {
                   navigateMoves(i + 1);
                 }}
               >
-                {i % 2 === 0 && <small>{i / 2 + 1}.</small>}
+                {(all[i].color === "w" || i === 0) && (
+                  <small>
+                    {all[i].before.split(" ")[5]}
+                    {all[i].color === "w" ? "." : "…"}
+                  </small>
+                )}
                 {s}
                 {coached && <Badge label={grades[i]?.label} />}
               </button>
@@ -1123,6 +1175,7 @@ function Trainer({ setName, choosePieces }) {
                 onClick={() => {
                   let i = Math.max(0, cursor - (play && turn === side ? 2 : 1));
                   clear();
+                  if (coach) saveBranch(moves.slice(0, i));
                   record(moves.slice(0, i));
                   navigateMoves(i);
                 }}
@@ -1148,14 +1201,14 @@ function Trainer({ setName, choosePieces }) {
             Play Stockfish now
           </button>
         )}
-        {!waiting && !over && !end && (coach || (active && !past)) && (
+        {!waiting && !over && !end && active && !past && (
           <button
             className="primary"
             disabled={thinking || (active && !enabled)}
             onClick={hintMe}
           >
             {hint.length === 2 ? <Eye /> : hint ? <EyeOff /> : <Lightbulb />}
-            {coach && !hint ? "Analyze position" : hintLabel}
+            {hintLabel}
           </button>
         )}
         {hint.length > 2 &&
@@ -1164,56 +1217,87 @@ function Trainer({ setName, choosePieces }) {
               <b>{a.score}</b> {line(game.fen(), a.moves.slice(0, 5))}
             </div>
           ))}
-        {play && (
-          <button
-            className="secondary"
-            onClick={() => {
-              if (outcome) reset();
+        {coach && (
+          <StudyTools
+            {...{
+              result: studyResult,
+              over,
+              hint,
+              lines,
+              setLines,
+              depth,
+              setDepth,
+              game,
+              base,
+              moves,
+              branches,
+            }}
+            follow={(path) => explore([...moves.slice(0, cursor), ...path])}
+            restore={(i) => explore(branches[i].moves, true)}
+            preview={(m) => {
+              if (hint === m) clear();
               else {
-                queueTab("");
-                show("Leave game?");
+                arrow(m);
+                say(explanation(game, m));
               }
             }}
-          >
-            <RotateCcw />
-            New game
-          </button>
+          />
         )}
-        {moves.length > 0 && (!time || !active || outcome) && (
-          <button
-            className="secondary"
-            onClick={() => {
-              openReport(current());
-              window.scrollTo(0, 0);
-            }}
-          >
-            <ChartNoAxesCombined />
-            Review game
-          </button>
-        )}
-        <Share game={game} />
-        {active && !past && !outcome && turn === side && (
-          <button
-            className="offer"
-            onClick={() => {
-              cue("drawoffer");
-              const score = grades[cursor - 1]?.score;
-              if (
-                cursor >= 16 &&
-                Number.isFinite(score) &&
-                (side === "w" ? score : -score) >= -35
-              ) {
-                drawMessage("Draw by agreement");
-                finish("Draw");
-              } else
-                say(
-                  "Draw declined. I need an evaluated position after move eight and a reason to stop playing.",
-                );
-            }}
-          >
-            Offer draw
-          </button>
-        )}
+        <details className="extraActions" open={!quiet} key={String(quiet)}>
+          <summary>More actions</summary>
+          <div>
+            {play && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (outcome) reset();
+                  else {
+                    queueTab("");
+                    show("Leave game?");
+                  }
+                }}
+              >
+                <RotateCcw />
+                New game
+              </button>
+            )}
+            {moves.length > 0 && (!time || !active || outcome) && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  openReport(current());
+                  window.scrollTo(0, 0);
+                }}
+              >
+                <ChartNoAxesCombined />
+                Review game
+              </button>
+            )}
+            <Share game={game} />
+            {active && !past && !outcome && turn === side && (
+              <button
+                className="offer"
+                onClick={() => {
+                  cue("drawoffer");
+                  const score = grades[cursor - 1]?.score;
+                  if (
+                    cursor >= 16 &&
+                    Number.isFinite(score) &&
+                    (side === "w" ? score : -score) >= -35
+                  ) {
+                    drawMessage("Draw by agreement");
+                    finish("Draw");
+                  } else
+                    say(
+                      "Draw declined. I need an evaluated position after move eight and a reason to stop playing.",
+                    );
+                }}
+              >
+                Offer draw
+              </button>
+            )}
+          </div>
+        </details>
         {coach && (
           <>
             <button
@@ -1238,7 +1322,7 @@ function Trainer({ setName, choosePieces }) {
         )}
       </>
     );
-  const aboveBoard = phone && !setup;
+  const aboveBoard = phone && !setup && !quiet;
   const showEvaluation = training
     ? aboveBoard && task && (!navigator.connection?.saveData || meter)
     : meter || coach || (phone && coached && active);
@@ -1246,9 +1330,15 @@ function Trainer({ setName, choosePieces }) {
     <Evaluation
       game={game}
       flip={flip}
-      live={coach || training}
+      live={training}
       draw={over && !game.isCheckmate()}
-      score={!cursor ? 0 : grades[cursor - 1]?.score}
+      score={
+        coach
+          ? studyResult?.candidates[0]?.score
+          : !cursor
+            ? 0
+            : grades[cursor - 1]?.score
+      }
     />
   );
   const portrait = (
@@ -1448,7 +1538,15 @@ function Trainer({ setName, choosePieces }) {
         <main
           inert={!!modal || menu}
           className={
-            setup ? "setup" : active ? "playing" : coach ? "study" : "training"
+            setup
+              ? "setup"
+              : quiet
+                ? "playing quiet"
+                : active
+                  ? "playing"
+                  : coach
+                    ? "study"
+                    : "training"
           }
           key={tab + String(study)}
         >
@@ -1472,7 +1570,8 @@ function Trainer({ setName, choosePieces }) {
                 pre={pre}
                 wrong={wrong?.to}
                 hint={wrong ? "" : hint}
-                {...{ flip, move, enabled, coords }}
+                {...{ flip, move, coords }}
+                enabled={enabled && !(puzzle && puzzleLoading)}
               />
             </div>
             {!(phone && puzzle) && player(flip ? "b" : "w")}
@@ -1507,6 +1606,8 @@ function Trainer({ setName, choosePieces }) {
               ) : puzzle ? (
                 <>
                   <PuzzlePanel
+                    loading={puzzleLoading}
+                    error={puzzleError}
                     planTools={phone ? <PlanTools plan={plan} /> : null}
                     {...{
                       rating,
@@ -1549,8 +1650,8 @@ function Trainer({ setName, choosePieces }) {
                 />
               ) : null}
             </div>
-            {!aboveBoard && portrait}
-            {coach && (
+            {!aboveBoard && !quietIdle && portrait}
+            {coach && base === initial && (
               <div className="panel">
                 <h2>Opening explorer</h2>
                 <input
@@ -1559,30 +1660,21 @@ function Trainer({ setName, choosePieces }) {
                   onChange={(e) => query(e.target.value)}
                 />
                 <div className="list short">
-                  {Object.entries(book)
-                    .filter(
-                      ([p, [code, name]]) =>
-                        (code + " " + name)
-                          .toLowerCase()
-                          .includes(search.toLowerCase()) &&
-                        p.startsWith(history.join(" ") + (cursor ? " " : "")),
-                    )
-                    .slice(0, 30)
-                    .map(([p, [code, name]]) => (
-                      <button
-                        key={p}
-                        onClick={() => {
-                          reset();
-                          let g = new Chess();
-                          let a = p.split(" ").map((m) => g.move(m).lan);
-                          setBase(initial);
-                          record(a);
-                          seek(a.length);
-                        }}
-                      >
-                        {code} · {name}
-                      </button>
-                    ))}
+                  {explorer.map(([p, [code, name]]) => (
+                    <button
+                      key={p}
+                      onClick={() => {
+                        reset();
+                        let g = new Chess();
+                        let a = p.split(" ").map((m) => g.move(m).lan);
+                        setBase(initial);
+                        record(a);
+                        seek(a.length);
+                      }}
+                    >
+                      {code} · {name}
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -1835,7 +1927,7 @@ function Trainer({ setName, choosePieces }) {
                   value={rating}
                   onChange={(v) => {
                     rate(v);
-                    if (puzzle && pool.length) nextPuzzle(theme, v);
+                    if (puzzle) nextPuzzle(theme, v);
                   }}
                 />
                 <p>

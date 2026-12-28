@@ -4,12 +4,12 @@ Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `np
 
 - Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Maia has a separate startup budget of 90 seconds and a four-second inference timeout. If loading or prediction fails, Saher identifies the Stockfish fallback. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
 - The 200–2800 slider controls a target. Stockfish uses UCI_Elo from 1320 upward. Below that floor the engine mixes in beginner moves favoring captures and checks. Maia samples moves at the selected strength independently of puzzle progress. These targets are approximate. Local puzzle scores use the Elo expected score against the puzzle rating with K = 30.
-- Coach supports PGN replay, FEN positions, opening search, best moves and principal variations scored from the side to move. Saher uses rules for move explanations. Courses include 82 guided exercises in nine tracks with move-specific feedback. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
+- Coach supports PGN replay, FEN positions, opening search, up to four clickable Stockfish lines scored from White’s perspective, PGN export and up to 12 alternative lines per study session. Saher uses rules for move explanations. Courses include 82 guided exercises in nine tracks with move-specific feedback. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
 - Progress and settings live in local storage on one browser. There is no account service or cross-device sync.
 
 ## Verification
 
-Run `npm test` to replay the bundled lines. Run `npx playwright install chromium`, start `npx vite preview` after building and run `node smoke.js` in a second terminal. Set URL to test a deployed site or CHROME to use an existing browser. To regenerate the data run `python3 prepare.py` with zstd installed and the five opening TSVs and Lichess CSV.zst in the parent folder. The raw files are excluded from deployment.
+Run `npm test` for the core suite and `npm run test:puzzles` to replay all 60,126 puzzles across 32 packs. Run `URL=http://localhost:4173 STRICT=1 node drag-test.js` to check touch and mouse handling and `URL=http://localhost:4173 node study-test.js` to check analysis and shared puzzles. Run `npx playwright install chromium`, start `npx vite preview` after building and run `node smoke.js` in a second terminal. Set URL to test a deployed site or CHROME to use an existing browser. To regenerate the data run `python3 prepare.py` with zstd installed and the five opening TSVs and Lichess CSV.zst in the parent folder. The raw files are excluded from deployment.
 
 ## Credits
 
@@ -54,6 +54,6 @@ Run `URL=http://localhost:4173 node planning-test.js` and `URL=http://localhost:
 - Courses includes a daily goal of three distinct puzzles, an opening repertoire with custom lines in SAN, four playable endgames, and a weakness report based on graded games. The report uses board patterns and clock thresholds as practice cues. Clock data starts with games played in this version.
 - Games supports up to five recent public games from [Lichess](https://lichess-org.github.io/api/) or the latest available monthly [Chess.com archive](https://www.chess.com/news/view/published-data-api), filtering out variants. Review a game to grade its moves. JSON export covers saved games, settings and progress. There is no automatic sync or JSON restore.
 - Share tabs with #play, #coach, #puzzles, #courses or #games. Refresh an active game on the same tab to resume. Timed games continue counting while the page is closed. Set one premove during the opponent’s turn and tap a square to cancel.
-- After the first full online load, the service worker caches the app, puzzles, pieces, portraits and both engines. Allow roughly 31 MB of storage. Installation uses the browser’s Install or Add to Home Screen command. Public game imports require connectivity.
+- The first visit caches the app shell. Use the offline download in Settings for all puzzle packs, portraits and both engines. Allow roughly 38 MB of storage. Installation uses the browser’s Install or Add to Home Screen command. Public game imports require connectivity.
 
 Run learning-test.js, mistakes-test.js, premove-test.js and game-tools-test.js with Node and URL set to the production preview. The username test also needs internet access. It runs the function locally for localhost previews.

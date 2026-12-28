@@ -52,15 +52,16 @@ export function human(game, elo, rating, observed) {
     };
     if (status === "ready") done.start();
     pending.set(id, done);
+    const legal = game.moves({ verbose: true });
     maia.postMessage({
       id,
       elo,
       rating,
       observed,
-      style: observed ? null : preferences(game, elo),
+      style: observed ? null : preferences(game, elo, legal),
       board: game.board().flat(),
       turn: game.turn(),
-      moves: game.moves({ verbose: true }).map((m) => m.lan),
+      moves: legal.map((m) => m.lan),
     });
   });
 }
@@ -107,6 +108,7 @@ export class Engine {
       let m = data.match(/multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)/);
       if (m)
         analysis[m[1] - 1] = {
+          depth: Number(data.match(/depth (\d+)/)?.[1]),
           cp: m[2] === "mate" ? Math.sign(+m[3]) * 10000 : +m[3],
           score: m[2] === "mate" ? "M" + m[3] : (+m[3] / 100).toFixed(2),
           moves: m[4].trim().split(" "),

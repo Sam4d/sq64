@@ -2,10 +2,10 @@ export const catStyle = (elo) =>
   ["Attacking", "Defensive", "Positional", "Tactical"][
     Math.round((elo - 200) / 50) % 4
   ];
-export function preferences(game, elo) {
+export function preferences(game, elo, legal = game.moves({ verbose: true })) {
   const style = catStyle(elo),
     map = {};
-  for (const m of game.moves({ verbose: true })) {
+  for (const m of legal) {
     const check = /[+#]/.test(m.san),
       castle = m.san.startsWith("O-O"),
       central = /[cdef][3456]/.test(m.to);

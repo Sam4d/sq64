@@ -125,6 +125,7 @@ export function timeline(base, moves, prev = []) {
     prev[0].before === base
   )
     i++;
+  if (i === moves.length) return prev.slice(0, i);
   const g = new Chess(prev[i - 1]?.after || base);
   return [...prev.slice(0, i), ...moves.slice(i).map((m) => g.move(m))];
 }
@@ -138,7 +139,7 @@ export function useGrades(history, book, enabled, depth = 11, saved) {
   useEffect(() => () => engine.current?.dispose(), []);
   useEffect(() => {
     if (!enabled || !history.length) {
-      setRows([]);
+      setRows((old) => (old.length ? [] : old));
       return;
     }
     if (depth === 11 && saved?.length === history.length) {
@@ -225,8 +226,10 @@ export function useGrades(history, book, enabled, depth = 11, saved) {
       }
       if (!stale) setRows(out);
     }
-    run();
+    // Keep the initial evaluation out of the pointer-up task.
+    const timer = setTimeout(run, 40);
     return () => {
+      clearTimeout(timer);
       stale = true;
     };
   }, [history, book, enabled, depth]);
