@@ -89,7 +89,7 @@ import { Preferences, Icon, Rating, SoundPreview } from "./Settings";
 import "./learning.css";
 import "./saher.css";
 import "./phone.css";
-import { StudyTools, useStudy } from "./StudyTools";
+import { StudyTools, StudyExport, useStudy } from "./StudyTools";
 import "./focus.css";
 import "./postgame.css";
 const phoneScreen = window.matchMedia(
@@ -577,11 +577,16 @@ function Trainer({ setName, choosePieces }) {
   const explorer = useMemo(() => {
     const rows = [];
     if (!coach || base !== initial) return rows;
+    const distinct = new Set();
     const prefix = history.length ? history.join(" ") + " " : "";
     const q = search.toLowerCase();
     for (const p in book) {
       if (!p.startsWith(prefix)) continue;
-      if (book[p].join(" ").toLowerCase().includes(q)) rows.push([p, book[p]]);
+      const label = book[p].join(" ").toLowerCase();
+      const next = p.slice(prefix.length).split(" ", 1)[0];
+      if (!label.includes(q) || distinct.has(label + next)) continue;
+      distinct.add(label + next);
+      rows.push([p, book[p], next]);
       if (rows.length === 30) break;
     }
     return rows;
@@ -1035,6 +1040,7 @@ function Trainer({ setName, choosePieces }) {
   }, [pet]);
   const taps = useRef(0);
   const quiet = active && tab === "Play" && !outcome;
+  const [engineOn, switchEngine] = state(true);
   const quietIdle =
     quiet &&
     !msg &&
@@ -1080,7 +1086,9 @@ function Trainer({ setName, choosePieces }) {
                   (puzzle
                     ? nudge(game, cursor + (task?.level ?? 0))
                     : coach
-                      ? "Try a Stockfish line below. I’ll keep your other lines handy, even the questionable ones."
+                      ? engineOn
+                        ? "Tap a score for an arrow, or play a line. I’ll remember the detours."
+                        : "Stockfish is off. Let’s see what you can find on your own."
                       : setup
                         ? coached
                           ? "I’ll grade every move. Yes, even the ones you call “creative.”"
@@ -1090,15 +1098,19 @@ function Trainer({ setName, choosePieces }) {
                           : nudge(game, cursor)));
   const studyResult = useStudy(
     coach ? game.fen() : "",
-    coach && !over && !report,
+    coach && engineOn && !over && !report,
     depth,
     lines,
   );
   const historyPanel =
     setup || training ? null : (
       <>
-        <div className="row">
-          <h2>{outcome || sides[turn] + " to move"}</h2>
+        <div className="row positionHeader">
+          <h2>
+            {coach && <i className={"toMove " + turn} />}
+            {outcome || sides[turn] + " to move"}
+          </h2>
+          {coach && <PlanTools plan={plan} />}
           <Icon title="Flip board" onClick={() => setFlip(!flip)}>
             <FlipVertical2 />
           </Icon>
@@ -1221,14 +1233,17 @@ function Trainer({ setName, choosePieces }) {
           <StudyTools
             {...{
               result: studyResult,
+              engineOn,
+              toggle: () => {
+                clear();
+                switchEngine(!engineOn);
+              },
               over,
               hint,
               lines,
               setLines,
               depth,
               setDepth,
-              game,
-              base,
               moves,
               branches,
             }}
@@ -1243,9 +1258,14 @@ function Trainer({ setName, choosePieces }) {
             }}
           />
         )}
-        <details className="extraActions" open={!quiet} key={String(quiet)}>
-          <summary>More actions</summary>
+        <details
+          className="extraActions"
+          open={!quiet && !coach}
+          key={String(quiet)}
+        >
+          <summary>{coach ? "Board tools" : "More actions"}</summary>
           <div>
+            {coach && <StudyExport {...{ base, game, moves }} />}
             {play && (
               <button
                 className="secondary"
@@ -1296,36 +1316,38 @@ function Trainer({ setName, choosePieces }) {
                 Offer draw
               </button>
             )}
+            {coach && (
+              <>
+                <button
+                  onClick={() => {
+                    reset();
+                    studyMode(false);
+                  }}
+                >
+                  Play with Saher
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    input(game.fen());
+                    show("Position");
+                  }}
+                >
+                  Import PGN or FEN
+                </button>
+                <button onClick={() => reset()}>Reset board</button>
+              </>
+            )}
           </div>
         </details>
-        {coach && (
-          <>
-            <button
-              onClick={() => {
-                reset();
-                studyMode(false);
-              }}
-            >
-              Play with Saher
-            </button>
-            <button
-              className="secondary"
-              onClick={() => {
-                input(game.fen());
-                show("Position");
-              }}
-            >
-              Import PGN or FEN
-            </button>
-            <button onClick={() => reset()}>Reset board</button>
-          </>
-        )}
       </>
     );
   const aboveBoard = phone && !setup && !quiet;
   const showEvaluation = training
     ? aboveBoard && task && (!navigator.connection?.saveData || meter)
-    : meter || coach || (phone && coached && active);
+    : coach
+      ? engineOn
+      : meter || (phone && coached && active);
   const evaluation = showEvaluation && (
     <Evaluation
       game={game}
@@ -1359,7 +1381,6 @@ function Trainer({ setName, choosePieces }) {
                     (coached ? feedback?.label : failed ? "Mistake" : null)
         }
       />
-      {aboveBoard && evaluation}
       <div className="speechBubble">
         <b>Saher</b>{" "}
         <small>
@@ -1552,11 +1573,8 @@ function Trainer({ setName, choosePieces }) {
         >
           <section>
             {aboveBoard && portrait}
-            {!(phone && puzzle) && player(flip ? "w" : "b")}
-            <div
-              className={"frame " + (evaluation && !aboveBoard ? "" : "plain")}
-            >
-              {!aboveBoard && evaluation}
+            {!coach && !(phone && puzzle) && player(flip ? "w" : "b")}
+            <div className="frame plain">
               <Board
                 badge={puzzle && solved ? <Badge label="Good" /> : null}
                 plan={plan}
@@ -1573,8 +1591,9 @@ function Trainer({ setName, choosePieces }) {
                 {...{ flip, move, coords }}
                 enabled={enabled && !(puzzle && puzzleLoading)}
               />
+              {evaluation}
             </div>
-            {!(phone && puzzle) && player(flip ? "b" : "w")}
+            {!coach && !(phone && puzzle) && player(flip ? "b" : "w")}
           </section>
           <aside key={tab + String(setup) + String(study)}>
             <div className="panel">
@@ -1660,19 +1679,22 @@ function Trainer({ setName, choosePieces }) {
                   onChange={(e) => query(e.target.value)}
                 />
                 <div className="list short">
-                  {explorer.map(([p, [code, name]]) => (
+                  {!explorer.length && (
+                    <small>No matching opening lines.</small>
+                  )}
+                  {explorer.map(([p, [code, name], next]) => (
                     <button
                       key={p}
                       onClick={() => {
-                        reset();
                         let g = new Chess();
                         let a = p.split(" ").map((m) => g.move(m).lan);
-                        setBase(initial);
-                        record(a);
-                        seek(a.length);
+                        explore(a, true);
                       }}
                     >
-                      {code} · {name}
+                      <span>
+                        {code} · {name}
+                      </span>
+                      <strong>{next}</strong>
                     </button>
                   ))}
                 </div>

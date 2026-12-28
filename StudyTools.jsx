@@ -57,26 +57,12 @@ export function StudyTools({
   depth,
   setDepth,
   follow,
-  base,
-  game,
+  engineOn,
+  toggle,
   moves,
   branches,
   restore,
 }) {
-  const [copy, status] = useState("");
-  const fen = game.fen();
-  useEffect(() => status(""), [fen]);
-  function download() {
-    const g = new Chess(base);
-    for (const m of moves) g.move(m);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([g.pgn()], { type: "application/x-chess-pgn" }),
-    );
-    a.download = "sq64-analysis.pgn";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   const labels = useMemo(
     () =>
       branches.map(({ moves: path, all }) => {
@@ -92,52 +78,73 @@ export function StudyTools({
             .join(" ")
         );
       }),
-    [branches, base, moves],
+    [branches, moves],
   );
   return (
     <div className="candidates">
       <div className="row">
-        <strong>Stockfish</strong>
-        <select
-          aria-label="Engine lines"
-          value={lines}
-          onChange={(e) => setLines(+e.target.value)}
+        <button
+          type="button"
+          role="switch"
+          className="engineSwitch"
+          aria-checked={engineOn}
+          aria-label="Stockfish analysis"
+          onClick={toggle}
         >
-          {[1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>
-              {n} line{n > 1 ? "s" : ""}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Depth limit"
-          value={depth}
-          onChange={(e) => setDepth(+e.target.value)}
-        >
-          {[8, 12, 14, 16, 20, 24].map((n) => (
-            <option key={n} value={n}>
-              Depth {n}
-            </option>
-          ))}
-        </select>
+          <i />
+          Stockfish
+        </button>
+        {engineOn && (
+          <>
+            <select
+              aria-label="Engine lines"
+              value={lines}
+              onChange={(e) => setLines(+e.target.value)}
+            >
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n} line{n > 1 ? "s" : ""}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Depth limit"
+              value={depth}
+              onChange={(e) => setDepth(+e.target.value)}
+            >
+              {[8, 12, 14, 16, 20, 24].map((n) => (
+                <option key={n} value={n}>
+                  Depth {n}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
-      {over ? (
+      {!engineOn ? null : over ? (
         <small>Game over · Step back to try another move</small>
       ) : !result ? (
-        <small>Analyzing…</small>
+        <small
+          role="status"
+          style={{ minHeight: lines * 45 - 1, paddingTop: 12 }}
+        >
+          Analyzing…
+        </small>
       ) : !result.candidates.length ? (
         <small>Engine unavailable</small>
       ) : (
         <>
-          <small>
-            Depth {result.candidates[0].depth} · White’s score · Tap score for
-            arrow
-          </small>
           {result.candidates.map(({ score, path, san }, i) => (
             <div className="continuation" key={i}>
               <button
                 className="scorePreview"
-                title={"Show " + san[0] + " on board"}
+                title={
+                  "White’s score at depth " +
+                  result.candidates[i].depth +
+                  " · Show " +
+                  san[0] +
+                  " on board"
+                }
                 aria-pressed={hint === path[0]}
                 onClick={() => preview(path[0])}
               >
@@ -162,24 +169,44 @@ export function StudyTools({
           ))}
         </div>
       )}
-      <div className="row">
-        <button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(fen);
-              status("Copied");
-            } catch {
-              status("Select FEN");
-            }
-          }}
-        >
-          {copy || "Copy FEN"}
-        </button>
-        <button onClick={download}>Export PGN</button>
-      </div>
+    </div>
+  );
+}
+
+export function StudyExport({ base, game, moves }) {
+  const [copy, status] = useState("");
+  const fen = game.fen();
+  useEffect(() => status(""), [fen]);
+  function download() {
+    const g = new Chess(base);
+    for (const m of moves) g.move(m);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([g.pgn()], { type: "application/x-chess-pgn" }),
+    );
+    a.download = "sq64-analysis.pgn";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  return (
+    <>
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(fen);
+            status("Copied");
+          } catch {
+            status("Select FEN");
+          }
+        }}
+      >
+        {copy || "Copy FEN"}
+      </button>
+      <button onClick={download}>Export PGN</button>
+
       {copy === "Select FEN" && (
         <input readOnly value={fen} onFocus={(e) => e.target.select()} />
       )}
-    </div>
+    </>
   );
 }

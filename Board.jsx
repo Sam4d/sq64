@@ -136,8 +136,7 @@ const Surface = React.memo(function Surface({
     const a = dropped.current;
     if (!a) return;
     dropped.current = null;
-    if (a.el.dataset.square === a.s) a.el.style.transform = a.original;
-    a.el.classList.remove("held");
+    clearDrag(a);
   });
 
   const marking = useRef(null);
@@ -160,7 +159,7 @@ const Surface = React.memo(function Surface({
     draw("");
     select(null);
     promote(null);
-  }, [game, enabled, drawing]);
+  }, [game, enabled, drawing, waiting]);
   const { last, keys, pieces } = useMemo(() => {
     const history = moves ?? game.history({ verbose: true }),
       last = history.at(-1);
@@ -244,6 +243,7 @@ const Surface = React.memo(function Surface({
       e.currentTarget.setPointerCapture(e.pointerId);
       start.current = {
         id: e.pointerId,
+        handle: e.currentTarget,
         bounds: boardRef.current.getBoundingClientRect(),
         el: e.currentTarget.parentNode.querySelector(
           '[data-square="' + s + '"]',
@@ -263,12 +263,16 @@ const Surface = React.memo(function Surface({
       y: ((e.clientY - r.y) * 8) / r.height,
     };
   }
+  // Drag offsets never overwrite the position React owns. Discarding the
+  // offset always reveals the latest position, even after a bot capture.
+  function clearDrag(a) {
+    a.el.classList.remove("held");
+    a.el.style.removeProperty("--drag");
+  }
   function release() {
     const a = start.current;
-    if (a?.drag) {
-      a.el.classList.remove("held");
-      a.el.style.transform = a.original;
-    }
+    if (a?.drag) clearDrag(a);
+    if (a?.handle.hasPointerCapture(a.id)) a.handle.releasePointerCapture(a.id);
     start.current = null;
   }
   React.useLayoutEffect(() => {
@@ -288,22 +292,35 @@ const Surface = React.memo(function Surface({
       if (a.id !== e.pointerId) return;
       if (!a.drag) {
         if ((e.clientX - a.x) ** 2 + (e.clientY - a.y) ** 2 <= 16) return;
-        a.original = a.el.style.transform;
         a.el.classList.add("held");
         a.drag = true;
       }
       const r = a.bounds;
       const x = ((e.clientX - r.left) * 800) / r.width - 50,
         y = ((e.clientY - r.top) * 800) / r.height - 50;
-      a.el.style.transform = "translate3d(" + x + "%," + y + "%,0)";
+      a.el.style.setProperty("--drag", "translate3d(" + x + "%," + y + "%,0)");
     }
     function refresh() {
       if (start.current) start.current.bounds = board.getBoundingClientRect();
     }
+    function cancel(e) {
+      if (e.type === "blur" || start.current?.id === e.pointerId) {
+        release();
+        select(null);
+      }
+      if (e.type === "blur" || marking.current?.id === e.pointerId) {
+        marking.current = null;
+        draw("");
+      }
+    }
+    window.addEventListener("blur", cancel);
+    board.addEventListener("lostpointercapture", cancel);
     board.addEventListener("pointermove", track, { passive: true });
     window.addEventListener("resize", refresh);
     window.addEventListener("scroll", refresh, true);
     return () => {
+      window.removeEventListener("blur", cancel);
+      board.removeEventListener("lostpointercapture", cancel);
       board.removeEventListener("pointermove", track);
       window.removeEventListener("resize", refresh);
       window.removeEventListener("scroll", refresh, true);
@@ -316,6 +333,7 @@ const Surface = React.memo(function Surface({
       onContextMenu={(e) => e.preventDefault()}
       onPointerCancel={() => {
         release();
+        select(null);
         marking.current = null;
         draw("");
       }}

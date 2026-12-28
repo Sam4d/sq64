@@ -29,7 +29,7 @@ try {
       [
         ".board",
         ".speechBubble",
-        ".saher .eval",
+        ".frame .eval",
         ".practiceBtns",
         ".phoneNav",
       ].map((s) => p.locator(s).boundingBox()),
@@ -37,7 +37,10 @@ try {
     console.log(width, board.width, cta.y + cta.height, nav.y);
     await p.screenshot({ path: "/tmp/layout" + width + ".png" });
     assert(
-      board.y >= bubble.y + bubble.height && bar.x + bar.width <= bubble.x,
+      board.y >= bubble.y + bubble.height &&
+        bar.y >= board.y + board.height - 1 &&
+        Math.abs(bar.width - board.width) < 1 &&
+        bar.height <= 18,
     );
     assert(cta.y + cta.height <= nav.y + 1);
     assert.equal(

@@ -57,6 +57,11 @@ try {
   }
   await page.locator(".branches button").first().tap();
   assert.deepEqual(await history.allTextContents(), before);
+  await page.getByRole("switch", { name: "Stockfish analysis" }).tap();
+  assert.equal(await page.locator(".continuation,.eval").count(), 0);
+  await page.getByRole("switch", { name: "Stockfish analysis" }).tap();
+  await page.waitForSelector(".continuation");
+  await page.getByText("Board tools", { exact: true }).tap();
   const pending = page.waitForEvent("download");
   await page.getByText("Export PGN", { exact: true }).tap();
   const g = new Chess();

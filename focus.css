@@ -14,6 +14,7 @@
   min-height: 42px;
   flex: 1;
 }
+.study .extraActions > summary,
 .quiet .extraActions > summary {
   display: list-item;
   text-align: center;
@@ -160,22 +161,436 @@
   main.quiet .panel > .moves:not(:empty) {
     grid-row: 3;
   }
-  main.study .panel > .candidates {
-    order: -1;
-    border-top: none;
-    padding-top: 0;
-    gap: 5px;
+}
+.study .panel:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 6px;
+}
+.study .panel:first-child > * {
+  grid-column: 1/-1;
+}
+.study .panel:first-child > .positionHeader {
+  grid-column: 1;
+  gap: 3px;
+}
+.study .panel:first-child > .controls {
+  grid-column: 2;
+  grid-row: 1;
+  gap: 2px;
+}
+.study .panel:first-child > .candidates {
+  grid-row: 2;
+  gap: 4px;
+  padding: 6px 0;
+}
+.study .positionHeader h2 {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.toMove {
+  display: block;
+  background: #f8f8f8;
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 1px #858585;
+  border-radius: 50%;
+}
+.toMove.b {
+  background: #18191d;
+}
+.study .positionHeader .planTools {
+  margin-left: auto;
+}
+.study .controls button,
+.study .positionHeader button {
+  width: 44px;
+  min-width: 0;
+  min-height: 44px;
+  background: none;
+  padding: 0;
+}
+.study .positionHeader .planTools button,
+.study .controls button[aria-label="Undo"] {
+  font-size: 0;
+  gap: 0;
+}
+.study .controls button:not(:has(svg)) {
+  font-size: 11px;
+}
+.study .moves {
+  display: flex;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.study .moves button {
+  width: auto;
+  flex: none;
+  height: 44px;
+  border: none;
+}
+.study .moves:empty {
+  display: none;
+}
+.study .candidates select {
+  border: none;
+  appearance: auto;
+  background-color: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  min-height: 44px;
+  max-width: 35%;
+  padding-inline: 5px;
+  cursor: pointer;
+}
+.study .candidates .row:first-child {
+  gap: 6px;
+  font-size: 13px;
+}
+.study .continuation {
+  background: transparent;
+  gap: 1px;
+}
+.study .continuation button {
+  min-height: 44px;
+  min-width: 40px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.study .continuation button:nth-child(2) {
+  font-weight: 750;
+  color: var(--ink);
+}
+.study .continuation .scorePreview {
+  min-width: 52px;
+  color: var(--ink);
+  background: var(--raised);
+  font-weight: 700;
+}
+.study .scorePreview[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.study .candidates button:hover,
+.study .controls button:hover,
+.study .positionHeader button:hover {
+  background: var(--hover);
+}
+.study .muted {
+  padding: 6px 0;
+  font-size: 13px;
+}
+.study .branches {
+  gap: 1px;
+}
+.study .extraActions > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.study .extraActions button {
+  font-size: 13px;
+}
+.study .extraActions > summary {
+  padding: 10px;
+}
+.study .extraActions > div button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app main.study:has(section > .saher) {
+    --w: min(
+      100vw,
+      530px,
+      max(245px, calc(100dvh - 365px - env(safe-area-inset-bottom)))
+    );
+  }
+  .app main.study aside,
+  .app main.review:not(.overview) aside,
+  .app main.quiet aside {
+    padding: 0;
+  }
+  main.study .panel:first-child,
+  main.quiet .panel,
+  main.review .reviewTop,
+  main.training .panel:has(.puzzleTitle) {
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: 4px 12px;
+    gap: 3px;
+  }
+  main.study .panel:first-child > .candidates {
+    padding: 0;
+    gap: 1px;
+    border-top: 0;
   }
   main.study .candidates > .row:first-child {
     order: 1;
   }
-  main.study .candidates > .row:last-of-type {
-    order: 2;
+  main.study .panel:first-child > .positionHeader,
+  main.study .panel:first-child > .controls {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--bg);
   }
-  main.study .panel {
-    padding: 9px;
+  main.study .panel:first-child {
+    column-gap: 0;
   }
-  main.study .panel > .candidates > small {
-    font-size: 11px;
+  main.study .positionHeader h2 {
+    font-size: 12px;
+  }
+  main.study .panel:first-child > .moves {
+    grid-row: 3;
+  }
+  main.study .moves button {
+    font-size: 14px;
+  }
+  main.study .muted {
+    padding-top: 0;
+  }
+  main.quiet .panel > .positionHeader {
+    margin: 2px 0;
+  }
+  main.quiet .panel > .positionHeader h2 {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  main.quiet .extraActions summary {
+    font-size: 13px;
+  }
+  main section > .saher:has(.model) {
+    height: clamp(72px, 10.5dvh, 94px);
+    --portrait: clamp(54px, 8.3dvh, 73px);
+    padding-block: 6px;
+  }
+  main section > .saher .speechBubble {
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 12px;
+    box-shadow: none;
+    margin-left: 0;
+    padding: 7px 11px;
+  }
+  main section > .saher .speechBubble:before,
+  main section > .saher .speechBubble small {
+    display: none;
+  }
+  main section > .saher .speechBubble b {
+    color: var(--accent);
+  }
+  main section > .saher .speechBubble p {
+    font-size: 13px;
+    line-height: 1.32;
+    max-height: 51px;
+    overflow: auto;
+  }
+  main.review .tabs {
+    gap: 3px;
+    padding: 0 9px;
+    background: var(--bg);
+  }
+  main.review .tabs button {
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    min-height: 44px;
+    color: var(--muted);
+  }
+  main.review .tabs button.picked {
+    color: var(--ink);
+    box-shadow: inset 0 -2px var(--action);
+  }
+  main.review .reviewTop {
+    gap: 7px;
+    padding: 8px 12px;
+  }
+  main.review .reviewTop h2 {
+    font-size: 16px;
+  }
+  main.review .reviewTop > .row:first-child > b {
+    display: none;
+  }
+  main.review .reviewTop > small {
+    order: 1;
+  }
+  main.review .reviewTop > .row:nth-child(3) button {
+    min-height: 44px;
+  }
+  main.review .scrub button {
+    height: 44px;
+    width: 44px;
+  }
+  main.review .scrub {
+    height: 44px;
+  }
+  main.review .reviewTop .graph {
+    margin-top: 4px;
+  }
+  main.review:not(.overview) aside {
+    gap: 0;
+  }
+  main.review .reviewTop .row:last-child {
+    font-size: 12px;
+  }
+  main.training .panel:has(.puzzleTitle) {
+    gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .study .positionHeader button,
+  .study .panel:first-child > .controls button {
+    width: 39px;
+  }
+  .study .positionHeader h2 {
+    gap: 4px;
+  }
+}
+@media (max-height: 670px) and (max-width: 600px) {
+  main.training .panel:has(.puzzleTitle) {
+    gap: 4px;
+  }
+  main section > .saher .speechBubble p {
+    max-height: 43px;
+  }
+}
+@media (max-width: 600px) and (max-height: 730px) {
+  .app main.training:has(.puzzleTitle) {
+    --w: min(
+      100vw,
+      max(234px, calc(100dvh - 278px - env(safe-area-inset-bottom)))
+    );
+  }
+}
+.study .candidates .row .engineSwitch {
+  color: var(--ink);
+  background: transparent;
+  justify-content: flex-start;
+  padding: 0 3px;
+  font-size: 13px;
+  gap: 7px;
+  min-height: 44px;
+}
+.engineSwitch i {
+  display: block;
+  width: 28px;
+  height: 17px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--muted);
+}
+.engineSwitch i:before {
+  content: "";
+  display: block;
+  width: 11px;
+  height: 11px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.16s;
+}
+.engineSwitch[aria-checked="true"] i {
+  background: #00886c;
+}
+.engineSwitch[aria-checked="true"] i:before {
+  transform: translateX(11px);
+}
+.study .list.short strong {
+  font-size: 14px;
+}
+.study .extraActions input {
+  grid-column: 1/-1;
+}
+@media (min-width: 851px), (min-width: 601px) and (orientation: landscape) {
+  .study {
+    --w: min(
+      calc(100vw - var(--rail) - 3 * var(--gutter) - var(--panel)),
+      calc(var(--available) - var(--eval-height)),
+      850px
+    );
+  }
+  .study aside {
+    gap: 10px;
+  }
+  .study aside > .panel:last-child:not(:first-child) {
+    padding: 16px;
+    gap: 10px;
+  }
+  .study aside .list.short {
+    max-height: 140px;
+  }
+  .study .saher {
+    padding: 12px;
+  }
+  .study .panel:first-child {
+    padding: 8px 12px;
+  }
+  .study .controls button,
+  .study .positionHeader button {
+    width: 40px;
+  }
+  .study .positionHeader:has(.planTools button + button) h2 {
+    font-size: 0;
+  }
+  .study .panel:first-child > .candidates {
+    gap: 2px;
+    padding: 1px 0;
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  main.playing aside {
+    padding-inline: 0;
+  }
+  main.playing .panel {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    gap: 6px;
+    padding: 4px 12px;
+  }
+  main.playing .positionHeader h2 {
+    font-size: 15px;
+  }
+  main.playing .panel > .primary:has(svg) {
+    box-shadow: none;
+    color: var(--ink);
+    background: var(--raised);
+    min-height: 44px;
+  }
+  main.playing .panel .controls button {
+    min-height: 44px;
+  }
+  main.study .continuation {
+    scrollbar-width: none;
+  }
+  main.study .continuation button {
+    min-width: 40px;
+  }
+  main.study .positionHeader:has(.planTools button + button) h2 {
+    display: none;
+  }
+  main.study .candidates .row {
+    min-width: 0;
+  }
+  main.study .candidates select {
+    background-color: var(--raised);
+    font-size: 12px;
+  }
+  main.study .candidates .engineSwitch {
+    padding: 0;
+    font-size: 12px;
+  }
+  main.training .panel:has(.puzzleTitle) .practiceBtns button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .engineSwitch i:before {
+    transition: none;
   }
 }

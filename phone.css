@@ -50,14 +50,6 @@
     width: var(--portrait);
     height: var(--portrait);
   }
-  main section > .saher .eval {
-    width: 16px;
-    flex: none;
-    height: var(--portrait);
-    border-radius: 4px;
-    background: #28272b;
-    box-shadow: 0 0 0 1px #8887;
-  }
   main section > .saher .speechBubble {
     position: relative;
     flex: 1;

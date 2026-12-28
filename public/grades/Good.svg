@@ -1,6 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-<!-- Soft Pill Circle + Checkmark -->
-    <circle cx="16" cy="17.4" r="12.4" fill="#53754F" stroke="#0C0E13" stroke-width="1.5" />
-    <circle cx="16" cy="15.4" r="12.4" fill="#82A87E" stroke="#0C0E13" stroke-width="1.3" />
-    <path d="M10.4 15.8l3.8 3.8 7.5-7.8" fill="none" stroke="#0A1609" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34">
+  <defs>
+    <linearGradient id="face" x1=".35" y1="0" x2=".58" y2="1">
+      <stop stop-color="#c6eed4"/><stop offset=".48" stop-color="#98c7a7"/><stop offset="1" stop-color="#65a57c"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".88"/><stop offset=".55" stop-color="white" stop-opacity=".12"/><stop offset="1" stop-color="#345840" stop-opacity=".5"/>
+    </linearGradient>
+    <path id="shape" d="M0 -14A14 14 0 1 1 0 14A14 14 0 1 1 0 -14Z"/>
+    <g id="mark" stroke-linejoin="round" stroke-linecap="round" fill="currentColor"><path d="M-6 0L-2 4L6 -5" transform="translate(0 0)" fill="none" stroke="currentColor" stroke-width="3.4"/></g>
+  </defs>
+  <g transform="translate(17 16)">
+    <use href="#shape" y="1.8" fill="#345840" stroke="#0a101b" stroke-opacity=".35" stroke-width="1"/>
+    <use href="#shape" fill="url(#face)" stroke="url(#rim)" stroke-width="1.1"/>
+    <use href="#mark" y=".85" color="#ffffff" opacity=".36"/>
+    <use href="#mark" color="#142126"/>
+  </g>
 </svg>

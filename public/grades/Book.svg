@@ -1,6 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-<!-- Bookmark Shield + Open Book -->
-    <path d="M6 4h20v23l-10-4.2L6 27V4z" transform="translate(0 1.8)" fill="#8F6A46" stroke="#0C0E13" stroke-width="1.5" stroke-linejoin="round" />
-    <path d="M6 4h20v23l-10-4.2L6 27V4z" fill="#CCA37A" stroke="#0C0E13" stroke-width="1.3" stroke-linejoin="round" />
-    <path d="M10.2 10.2h5.3v8.4h-5.3zm6.3 0h5.3v8.4h-5.3z" fill="none" stroke="#1C1208" stroke-width="1.8" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34">
+  <defs>
+    <linearGradient id="face" x1=".35" y1="0" x2=".58" y2="1">
+      <stop stop-color="#ffe0ad"/><stop offset=".48" stop-color="#deb182"/><stop offset="1" stop-color="#b78456"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".88"/><stop offset=".55" stop-color="white" stop-opacity=".12"/><stop offset="1" stop-color="#795130" stop-opacity=".5"/>
+    </linearGradient>
+    <path id="shape" d="M-12 -9Q-12 -13 -8 -13H8Q12 -13 12 -9V11Q12 15 8 13L0 10L-8 13Q-12 15 -12 11Z"/>
+    <g id="mark" stroke-linejoin="round" stroke-linecap="round" fill="currentColor"><path d="M0 -4Q-3 -6 -7 -5V5Q-3 4 0 6Q3 4 7 5V-5Q3 -6 0 -4V6" transform="translate(0 0)" fill="none" stroke="currentColor" stroke-width="2.1"/></g>
+  </defs>
+  <g transform="translate(17 16)">
+    <use href="#shape" y="1.8" fill="#795130" stroke="#0a101b" stroke-opacity=".35" stroke-width="1"/>
+    <use href="#shape" fill="url(#face)" stroke="url(#rim)" stroke-width="1.1"/>
+    <use href="#mark" y=".85" color="#ffffff" opacity=".36"/>
+    <use href="#mark" color="#142126"/>
+  </g>
 </svg>

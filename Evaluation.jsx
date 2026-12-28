@@ -48,17 +48,17 @@ export function Evaluation({ score, game, flip, live = false, draw = false }) {
   }, [cp]);
   const current = cp ?? previous.current;
   const pct = 100 * probability(current);
-  const top = flip ? current >= 0 : current < 0;
+  const right = flip ? current >= 0 : current < 0;
   return (
     <div
       className={"eval " + (flip ? "reversed" : "")}
       aria-label={"White evaluation " + scoreText(cp)}
       title={"White evaluation " + scoreText(cp)}
     >
-      <div style={{ height: pct + "%" }} />
+      <div style={{ transform: "scaleX(" + pct / 100 + ")" }} />
       <span
         style={{
-          [top ? "top" : "bottom"]: "4px",
+          [right ? "right" : "left"]: "7px",
           color: current < 0 ? "#fff" : "#151515",
         }}
       >

@@ -216,7 +216,6 @@ export default function Review({ phone, data, book, coords, close, inert }) {
   const portrait = (
     <div className="saher">
       <Saher mood={r?.label} speech={note || index + "-" + mode} />
-      {phone && evaluation}
       <div className="speechBubble">
         <b>Saher</b>
         <p>
@@ -250,8 +249,7 @@ export default function Review({ phone, data, book, coords, close, inert }) {
             <FlipVertical2 />
           </button>
         </div>
-        <div className={phone ? "frame plain" : "frame"}>
-          {!phone && evaluation}
+        <div className="frame plain">
           <Board
             plan={plan}
             key={index + "-" + mode + flip}
@@ -267,6 +265,7 @@ export default function Review({ phone, data, book, coords, close, inert }) {
                 : null
             }
           />
+          {evaluation}
         </div>
         <div className="player scrub">
           <button
