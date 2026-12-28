@@ -1,5 +1,6 @@
 import React from "react";
-import { ChevronDown } from "lucide-react";
+import { theme, previewSound } from "./sound";
+import { ChevronDown, Volume2 } from "lucide-react";
 export function Icon({ title, children, onClick }) {
   return (
     <button className="icon" title={title} aria-label={title} onClick={onClick}>
@@ -112,5 +113,28 @@ export function Preferences({
       </p>
       <a href="https://github.com/Sam4d/sq64">Source and credits</a>
     </>
+  );
+}
+
+export function SoundPreview() {
+  const [clip, pick] = React.useState("move-check");
+  return (
+    <div className="row">
+      <Select
+        aria-label="Sound effect"
+        value={clip}
+        onChange={(e) => pick(e.target.value)}
+      >
+        {Object.entries(theme).map(([key, label]) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
+      </Select>
+      <button onClick={() => previewSound(clip)}>
+        <Volume2 />
+        Preview
+      </button>
+    </div>
   );
 }

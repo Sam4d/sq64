@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
 import { chromium } from "playwright";
-import { moveClip } from "./sound.js";
+import { moveClip, theme } from "./sound.js";
 const board = new Chess();
 for (const [move, clip] of [
   ["e4", "move-self"],
@@ -17,10 +17,17 @@ for (const [move, clip] of [
   const m = board.move(move);
   assert.equal(moveClip(m, m.color === "w"), clip);
 }
-assert.equal(
-  moveClip(new Chess("7k/P7/8/8/8/8/8/4K3 w - - 0 1").move("a8=Q")),
-  "promote",
-);
+for (const [fen, move, san, clip] of [
+  ["7k/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q", "a8=Q+", "move-check"],
+  ["8/P6k/8/8/8/8/8/4K3 w - - 0 1", "a8=Q", "a8=Q", "promote"],
+  ["5k2/8/8/8/8/8/8/4K2R w K - 0 1", "O-O", "O-O+", "move-check"],
+  ["4k3/4n3/8/8/8/8/4R3/K7 w - - 0 1", "Rxe7", "Rxe7+", "move-check"],
+  ["7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "Qg7", "Qg7#", "game-end"],
+]) {
+  const m = new Chess(fen).move(move);
+  assert.equal(m.san, san);
+  assert.equal(moveClip(m), clip);
+}
 const b = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -97,6 +104,18 @@ try {
       () => document.querySelectorAll(".moves button").length >= 4,
     );
     await button("Settings");
+    const menu = p.getByLabel("Sound effect", { exact: true });
+    assert.equal(await menu.inputValue(), "move-check");
+    const mark = await p.evaluate(() => hits.length);
+    for (const name of Object.keys(theme)) {
+      await menu.selectOption(name);
+      await button("Preview");
+      await p.waitForFunction((name) => hits.at(-1) === name, name);
+    }
+    assert.deepEqual(
+      await p.evaluate((n) => hits.slice(n), mark),
+      Object.keys(theme),
+    );
     await p.getByRole("checkbox", { name: "Move sounds" }).uncheck();
     await p.keyboard.press("Escape");
     const count = await p.evaluate(() => hits.length);
@@ -134,6 +153,20 @@ try {
       ).length;
     });
     assert.equal(cached, 12);
+    for (const [fen, from, to, clip] of [
+      ["4k3/4n3/8/8/8/8/4R3/K7 w - - 0 1", "e2", "e7", "move-check"],
+      ["7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "g6", "g7", "game-end"],
+    ]) {
+      await p.goto(
+        process.env.URL + "/?fen=" + encodeURIComponent(fen) + "#coach",
+      );
+      await p.waitForSelector(".study .board");
+      await sq(from);
+      await sq(to);
+      await p.waitForFunction(() => hits.length > 0);
+      await p.waitForTimeout(250);
+      assert.deepEqual(await p.evaluate(() => hits), [clip]);
+    }
     assert.deepEqual(errors, []);
     console.log(
       mobile ? "Phone" : "Desktop",

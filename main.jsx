@@ -47,7 +47,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
-import { unlock, soundMove, cue, enableSounds, previewSounds } from "./sound";
+import { unlock, soundMove, cue, enableSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
@@ -87,7 +87,7 @@ import { PuzzlePanel, personalPuzzles, puzzlePicker } from "./Puzzles";
 import { SavedGames } from "./GameTools";
 
 import { PlaySetup, useTurns } from "./Play";
-import { Preferences, Icon, Rating } from "./Settings";
+import { Preferences, Icon, Rating, SoundPreview } from "./Settings";
 import "./learning.css";
 import "./saher.css";
 import "./phone.css";
@@ -423,7 +423,7 @@ function App() {
   effect(() => {
     if (!active || !resultName || announced.current === id.current) return;
     announced.current = id.current;
-    cue("game-end", 0.18);
+    cue("game-end");
     show(resultName);
   }, [active, resultName, sound]);
   effect(() => {
@@ -704,7 +704,9 @@ function App() {
     }
     clear();
     let a = new Chess(game.fen()).move(m);
-    soundMove(a, a.color === side);
+    // A live checkmate is announced once by the result effect.
+    if (!(active || setup) || !a.san.endsWith("#"))
+      soundMove(a, a.color === side);
     record([...moves.slice(0, cursor), a.lan]);
     seek(cursor + 1);
   }
@@ -1766,10 +1768,8 @@ function App() {
                       }}
                     />
                   </label>
-                  <button onClick={previewSounds}>
-                    <Volume2 /> Preview
-                  </button>
                 </div>
+                <SoundPreview />
                 <Storage />
                 <label>
                   Check for blunders before moving

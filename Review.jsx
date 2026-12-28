@@ -216,13 +216,13 @@ export default function Review({
   function attempt(move) {
     const g = new Chess(m.before),
       a = g.move(move);
-    soundMove(a);
     check.current.dispose();
     if (move === r.best || a.san.endsWith("#")) {
       say("Found it! " + a.san + " is correct.");
       view("line");
       return;
     }
+    soundMove(a);
     const judge = (cp) =>
       say(
         cp == null

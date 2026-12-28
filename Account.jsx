@@ -24,12 +24,12 @@ function Match({ profile, initial, leave, opponent }) {
       if (playing && !room.moves.length) cue("game-start");
       return;
     }
-    if (room.moves.length > old.moves.length) {
+    if (playing && room.moves.length > old.moves.length) {
       const m = game.history({ verbose: true }).at(-1);
       soundMove(m, m.color === side);
     }
     if (room.draw_by && room.draw_by !== old.draw_by) cue("drawoffer");
-    if (!playing && old.state === "playing") cue("game-end", 0.18);
+    if (!playing && old.state === "playing") cue("game-end");
   }, [room]);
   function update(next) {
     set((old) => (next.revision > old.revision ? next : old));

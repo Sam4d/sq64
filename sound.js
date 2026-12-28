@@ -1,19 +1,19 @@
 // The supplied default theme. Keep one decoded buffer per clip and a fresh
 // source per play, so short effects can overlap without restarting each other.
-const theme = [
-  "move-self",
-  "move-opponent",
-  "capture",
-  "move-check",
-  "castle",
-  "promote",
-  "premove",
-  "illegal",
-  "game-start",
-  "game-end",
-  "drawoffer",
-  "tenseconds",
-];
+export const theme = {
+  "move-check": "Check",
+  "move-self": "Your move",
+  "move-opponent": "Opponent move",
+  capture: "Capture",
+  castle: "Castling",
+  promote: "Promotion",
+  premove: "Premove",
+  illegal: "Illegal move",
+  "game-start": "Game start",
+  "game-end": "Game end / mate",
+  drawoffer: "Draw offer",
+  tenseconds: "Ten seconds",
+};
 let context,
   enabled = true,
   generation = 0;
@@ -50,7 +50,7 @@ export function unlock() {
   try {
     if (!context) {
       context = new Audio({ latencyHint: "interactive" });
-      for (const name of theme) load(name);
+      for (const name of Object.keys(theme)) load(name);
     }
     if (context.state !== "running") context.resume().catch(() => {});
   } catch {
@@ -77,8 +77,10 @@ export async function cue(name, delay = 0) {
     schedule(buffer, Math.max(context.currentTime, when));
 }
 export function moveClip(m, own = true) {
+  // Select one cue for the resulting position, including compound moves.
+  if (m.san.endsWith("#")) return "game-end";
+  if (m.san.endsWith("+")) return "move-check";
   if (m.promotion) return "promote";
-  if (/[+#]$/.test(m.san)) return "move-check";
   if (m.isKingsideCastle() || m.isQueensideCastle()) return "castle";
   if (m.captured) return "capture";
   return own ? "move-self" : "move-opponent";
@@ -86,19 +88,11 @@ export function moveClip(m, own = true) {
 export function soundMove(m, own = true) {
   cue(moveClip(m, own));
 }
-export async function previewSounds() {
+export async function previewSound(name) {
   unlock();
-  if (!context) return;
+  if (!context || !Object.hasOwn(theme, name)) return;
   stopSounds();
   const version = generation;
-  const clips = await Promise.all(
-    ["move-self", "move-opponent", "capture"].map(load),
-  );
-  if (version !== generation) return;
-  let when = context.currentTime;
-  for (const clip of clips)
-    if (clip) {
-      schedule(clip, when);
-      when += clip.duration + 0.04;
-    }
+  const clip = await load(name);
+  if (clip && version === generation) schedule(clip, context.currentTime);
 }
