@@ -95,3 +95,14 @@ const missed = scheduleAttempt(null, false, 0);
 assert.deepEqual(reviewQueue(["a", "b"], { a: missed }, 500), ["b"]);
 assert.deepEqual(reviewQueue(["a"], { a: missed }, 86400000), ["a"]);
 assert.equal(scheduleAttempt(missed, true, 0).due, 3 * 86400000);
+import { replyDelay } from "./rules.js";
+assert.equal(
+  replyDelay(Infinity, () => 0),
+  1000,
+);
+assert.equal(
+  replyDelay(60, () => 0.5),
+  1080,
+);
+assert.equal(replyDelay(5), 250);
+assert.equal(replyDelay(0), 0);

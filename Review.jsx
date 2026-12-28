@@ -83,7 +83,15 @@ export function Badge({ label }) {
     </span>
   );
 }
-export default function Review({ data, book, coords, close, inert, setName }) {
+export default function Review({
+  phone,
+  data,
+  book,
+  coords,
+  close,
+  inert,
+  setName,
+}) {
   const history = useMemo(() => timeline(data.base, data.moves), [data]);
   const [summary, showStats] = useState(false);
   const [index, pick] = useState(0),
@@ -229,15 +237,48 @@ export default function Review({ data, book, coords, close, inert, setName }) {
       (_, lines) => judge(lines[0]?.cp),
     );
   }
+  const evaluation = (
+    <Evaluation
+      game={game}
+      score={r?.score}
+      flip={flip}
+      live={!!preview || retry}
+      draw={
+        !preview &&
+        !retry &&
+        index === history.length - 1 &&
+        data.outcome === "Draw"
+      }
+    />
+  );
+  const portrait = (
+    <div className="saher">
+      <Saher mood={r?.label} speech={note || index + "-" + mode} />
+      {phone && evaluation}
+      <div className="speechBubble">
+        <b>Saher</b>
+        <p>
+          {note ||
+            (retry
+              ? "Find Stockfish’s choice for " +
+                (m.color === "w" ? "White" : "Black") +
+                "."
+              : comment(r, m, index, !data.stored || m.color === data.side) ||
+                "Checking this position…")}
+        </p>
+      </div>
+    </div>
+  );
   return (
     <main className="review" inert={inert}>
       <section>
+        {phone && portrait}
         <div className="player">
           <button onClick={close}>
             <ChevronLeft />
             Back
           </button>
-          <b>Game review</b>
+          {!phone && <b>Game review</b>}
           <PlanTools plan={plan} />
           <button
             className="clock"
@@ -247,19 +288,8 @@ export default function Review({ data, book, coords, close, inert, setName }) {
             <FlipVertical2 />
           </button>
         </div>
-        <div className="frame">
-          <Evaluation
-            game={game}
-            score={r?.score}
-            flip={flip}
-            live={!!preview || retry}
-            draw={
-              !preview &&
-              !retry &&
-              index === history.length - 1 &&
-              data.outcome === "Draw"
-            }
-          />
+        <div className={phone ? "frame plain" : "frame"}>
+          {!phone && evaluation}
           <Board
             plan={plan}
             key={index + "-" + mode + flip}
@@ -307,25 +337,7 @@ export default function Review({ data, book, coords, close, inert, setName }) {
         </div>
       </section>
       <aside className={summary ? "showStats" : ""}>
-        <div className="saher">
-          <Saher mood={r?.label} speech={note || index + "-" + mode} />
-          <div>
-            <b>Saher</b>
-            <p>
-              {note ||
-                (retry
-                  ? "Find Stockfish’s choice for " +
-                    (m.color === "w" ? "White" : "Black") +
-                    "."
-                  : comment(
-                      r,
-                      m,
-                      index,
-                      !data.stored || m.color === data.side,
-                    ) || "Checking this position…")}
-            </p>
-          </div>
-        </div>
+        {!phone && portrait}
         <div className="panel reviewTop">
           <div className="row">
             <h2>

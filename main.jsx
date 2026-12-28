@@ -47,7 +47,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
-import { unlock, soundMove, soundResult } from "./sound";
+import { unlock, soundMove, soundResult, previewSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
 import Saher from "./Saher";
@@ -90,6 +90,10 @@ import { PlaySetup, useTurns } from "./Play";
 import { Preferences, Icon, Rating } from "./Settings";
 import "./learning.css";
 import "./saher.css";
+import "./phone.css";
+const phoneScreen = window.matchMedia(
+  "(max-width:850px) and (orientation:portrait), (max-width:600px)",
+);
 function saved(name, value) {
   const [v, set] = state(() => read(name, value));
   effect(() => write(name, v), [v]);
@@ -161,6 +165,12 @@ function route() {
 const resume = restore(route());
 const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
+  const [phone, setPhone] = state(phoneScreen.matches);
+  effect(() => {
+    const update = () => setPhone(phoneScreen.matches);
+    phoneScreen.addEventListener("change", update);
+    return () => phoneScreen.removeEventListener("change", update);
+  }, []);
   effect(() => {
     const err = () => say("Cloud sync paused. Open Profile to retry.");
     window.addEventListener("sync-error", err);
@@ -1182,6 +1192,59 @@ function App() {
         )}
       </>
     );
+  const aboveBoard = phone && !setup;
+  const showEvaluation = training
+    ? aboveBoard && task && (!navigator.connection?.saveData || meter)
+    : meter || coach || (phone && coached && active);
+  const evaluation = showEvaluation && (
+    <Evaluation
+      game={game}
+      flip={flip}
+      live={coach || training}
+      draw={over && !game.isCheckmate()}
+      score={!cursor ? 0 : grades[cursor - 1]?.score}
+    />
+  );
+  const portrait = (
+    <div className="saher">
+      <Saher
+        speech={pet || advice}
+        onTap={() => petSaher(++taps.current)}
+        mood={
+          pet
+            ? "Pet"
+            : hint
+              ? "Hint"
+              : wrong
+                ? "Mistake"
+                : solved
+                  ? "Solved"
+                  : resultName ||
+                    (coached ? feedback?.label : failed ? "Mistake" : null)
+        }
+      />
+      {aboveBoard && evaluation}
+      <div className="speechBubble">
+        <b>Saher</b>{" "}
+        <small>
+          {pet
+            ? "Saher says"
+            : hint.length === 2
+              ? "Piece hint"
+              : hint
+                ? "Suggested move"
+                : "Tap for a tip"}
+        </small>
+        <p aria-live="polite" key={String(pet || advice)}>
+          {plan.drawing
+            ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
+            : pet
+              ? tipAt(pet)
+              : advice}
+        </p>
+      </div>
+    </div>
+  );
   return (
     <div
       className={"app" + (menu ? " expanded" : "")}
@@ -1194,9 +1257,19 @@ function App() {
         <Icon title="Navigation" onClick={() => expand(true)}>
           <Menu />
         </Icon>
-        <button className="logo" onClick={() => navigate("Play")}>
+        <button
+          className="logo"
+          aria-label="sq64 home"
+          onClick={() => navigate("Play")}
+        >
           <img src="/mark.svg" />
-          sq64
+          {report
+            ? "Game review"
+            : puzzle
+              ? "Puzzles"
+              : tab === "Play"
+                ? "sq64"
+                : tab}
         </button>
         <Icon title="Settings" onClick={() => show("Settings")}>
           <Settings />
@@ -1291,6 +1364,7 @@ function App() {
           key={report.id + "-" + report.moves.length}
           inert={!!modal || menu}
           setName={setName}
+          phone={phone}
           data={report}
           book={book}
           coords={coords}
@@ -1328,22 +1402,14 @@ function App() {
           key={tab + String(study)}
         >
           <section>
-            {player(flip ? "w" : "b")}
+            {aboveBoard && portrait}
+            {!(phone && puzzle) && player(flip ? "w" : "b")}
             <div
-              className={
-                "frame " + ((meter || coach) && !training ? "" : "plain")
-              }
+              className={"frame " + (evaluation && !aboveBoard ? "" : "plain")}
             >
-              {(meter || coach) && !training && (
-                <Evaluation
-                  game={game}
-                  flip={flip}
-                  live={coach}
-                  draw={over && !game.isCheckmate()}
-                  score={!cursor ? 0 : grades[cursor - 1]?.score}
-                />
-              )}
+              {!aboveBoard && evaluation}
               <Board
+                badge={puzzle && solved ? <Badge label="Good" /> : null}
                 plan={plan}
                 key={tab + base + String(flip)}
                 moves={wrong ? [...visible, wrong] : visible}
@@ -1358,7 +1424,7 @@ function App() {
                 {...{ flip, move, enabled, coords, setName }}
               />
             </div>
-            {player(flip ? "b" : "w")}
+            {!(phone && puzzle) && player(flip ? "b" : "w")}
           </section>
           <aside key={tab + String(setup) + String(study)}>
             <div className="panel">
@@ -1391,6 +1457,7 @@ function App() {
               ) : puzzle ? (
                 <>
                   <PuzzlePanel
+                    planTools={phone ? <PlanTools plan={plan} /> : null}
                     {...{
                       rating,
                       theme,
@@ -1432,47 +1499,7 @@ function App() {
                 />
               ) : null}
             </div>
-            <div className="saher">
-              <Saher
-                speech={pet || advice}
-                onTap={() => petSaher(++taps.current)}
-                mood={
-                  pet
-                    ? "Pet"
-                    : hint
-                      ? "Hint"
-                      : wrong
-                        ? "Mistake"
-                        : solved
-                          ? "Solved"
-                          : resultName ||
-                            (coached
-                              ? feedback?.label
-                              : failed
-                                ? "Mistake"
-                                : null)
-                }
-              />
-              <div>
-                <b>Saher</b>{" "}
-                <small>
-                  {pet
-                    ? "Saher says"
-                    : hint.length === 2
-                      ? "Piece hint"
-                      : hint
-                        ? "Suggested move"
-                        : "Tap for a tip"}
-                </small>
-                <p aria-live="polite">
-                  {plan.drawing
-                    ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
-                    : pet
-                      ? tipAt(pet)
-                      : advice}
-                </p>
-              </div>
-            </div>
+            {!aboveBoard && portrait}
             {coach && (
               <div className="panel">
                 <h2>Opening explorer</h2>
@@ -1691,6 +1718,22 @@ function App() {
               />
             ) : modal === "Settings" ? (
               <>
+                <div className="row">
+                  <label>
+                    Move sounds
+                    <input
+                      type="checkbox"
+                      checked={sound}
+                      onChange={() => {
+                        if (!sound) unlock();
+                        mute(!sound);
+                      }}
+                    />
+                  </label>
+                  <button onClick={previewSounds}>
+                    <Volume2 /> Preview
+                  </button>
+                </div>
                 <Storage />
                 <label>
                   Check for blunders before moving

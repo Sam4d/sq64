@@ -42,6 +42,7 @@ const themes = [
   "rookEndgame",
 ];
 export function PuzzlePanel({
+  planTools,
   rating,
   theme,
   filter,
@@ -64,14 +65,19 @@ export function PuzzlePanel({
   return (
     <>
       <div className="row puzzleTitle">
-        <h2>
+        <h2 className={session ? "dailyCount" : ""}>
           {session
             ? today.length >= 3
               ? "Daily goal met"
               : "Daily · " + today.length + " / 3"
             : "Puzzles"}
         </h2>
-        <strong>You · {rating} Elo</strong>
+        <strong>
+          {planTools
+            ? rating.toLocaleString() + " Elo"
+            : "You · " + rating + " Elo"}
+        </strong>
+        {planTools}
       </div>
       {task && (
         <div className="row puzzleLevel">
@@ -88,6 +94,14 @@ export function PuzzlePanel({
               : "Puzzle · " + task.level + " Elo"}
           </span>
         </div>
+      )}
+      {planTools && task && (
+        <progress
+          className="lineProgress"
+          value={Math.ceil(history.length / 2)}
+          max={Math.ceil(task.line.length / 2)}
+          aria-label="Puzzle moves completed"
+        />
       )}
       <Select
         aria-label="Puzzle theme"

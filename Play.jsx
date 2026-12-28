@@ -163,7 +163,7 @@ export function PlaySetup({
 }
 
 import { useEffect as effect } from "react";
-import { timeLeft } from "./rules";
+import { timeLeft, replyDelay } from "./rules";
 import { playStock, human } from "./engine";
 export function useTurns({
   waiting,
@@ -216,11 +216,22 @@ export function useTurns({
   }, [game, premove]);
   effect(() => {
     if (task?.drill) {
-      if (auto && !outcome)
-        return playStock(game, 14, 2400, (m) => {
-          if (m) commit(m);
+      if (auto && !outcome) {
+        const due = performance.now() + replyDelay();
+        let timer;
+        const stop = playStock(game, 14, 2400, (m) => {
+          if (m)
+            timer = setTimeout(
+              () => commit(m),
+              Math.max(0, due - performance.now()),
+            );
           else say("Engine unavailable. Restart the drill.");
         });
+        return () => {
+          clearTimeout(timer);
+          stop?.();
+        };
+      }
       if (solved && !done.includes(task.name)) complete([...done, task.name]);
       return;
     }
@@ -232,7 +243,9 @@ export function useTurns({
     let cancelled = false,
       stop,
       timer;
-    const due = Date.now() + 210 + Math.random() * 100;
+    const due =
+      performance.now() +
+      replyDelay(time ? timeLeft(bank.current[turn], stamp.current) : Infinity);
     const deliver = (m) => {
       if (!cancelled)
         timer = setTimeout(
@@ -240,7 +253,7 @@ export function useTurns({
             if (m) commit(m);
             else finish("Engine unavailable");
           },
-          Math.max(0, due - Date.now()),
+          Math.max(0, due - performance.now()),
         );
     };
     function stock() {

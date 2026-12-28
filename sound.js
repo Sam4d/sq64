@@ -14,29 +14,38 @@ function impact(name, pitch, weight, grain) {
       phase = 2 * Math.PI * pitch * t;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const white = seed / 2147483648 - 1;
-    low += 0.24 * (white - low);
+    // A short rim click over a lower wooden knock. Filter the noise
+    // with sample-rate independent coefficients for 44.1 and 48 kHz.
+    low += (1 - Math.exp(-21700 / rate)) * (white - low);
+    prev += (1 - Math.exp(-5900 / rate)) * (low - prev);
     const contact =
-      (low * 0.85 + (white - prev) * 0.13) * grain * Math.exp(-235 * t);
-    prev = white;
+      (low - prev) *
+      grain *
+      (0.87 * Math.exp(-415 * t) + 0.21 * Math.exp(-96 * t));
     const shell =
-      0.25 * Math.sin(phase) * Math.exp(-63 * t) +
-      0.23 * Math.sin(phase * 1.76) * Math.exp(-91 * t) +
-      0.13 * Math.sin(phase * 3.58) * Math.exp(-123 * t) +
-      0.07 * Math.sin(phase * 6.3) * Math.exp(-205 * t);
-    const board = 0.19 * Math.sin(2 * Math.PI * 196 * t) * Math.exp(-44 * t);
+      0.29 * Math.sin(phase) * Math.exp(-77 * t) +
+      0.25 * Math.sin(phase * 1.66 + 0.3) * Math.exp(-99 * t) +
+      0.17 * Math.sin(phase * 3.31) * Math.exp(-137 * t) +
+      0.09 * Math.sin(phase * 5.13) * Math.exp(-250 * t);
+    const board =
+      (0.21 * Math.sin(2 * Math.PI * 208 * t) +
+        0.1 * Math.sin(2 * Math.PI * 321 * t)) *
+      Math.exp(-52 * t);
     out[i] =
-      Math.tanh((contact + shell + board) * weight) * Math.min(1, t * 7600);
+      0.85 *
+      Math.tanh((contact + shell + board) * weight) *
+      Math.min(1, t * 5200);
   }
   samples.set(name, buffer);
 }
 export function unlock() {
   if (!window.AudioContext) return;
   if (!audio) {
-    audio = new AudioContext();
-    impact("tap", 504, 1.18, 1.2);
-    impact("reply", 458, 1.2, 1.25);
-    impact("clack", 774, 1.25, 1.8);
-    impact("drop", 355, 1.45, 1.42);
+    audio = new AudioContext({ latencyHint: "interactive" });
+    impact("tap", 438, 1.3, 1.5);
+    impact("reply", 397, 1.32, 1.56);
+    impact("clack", 715, 1.35, 2.2);
+    impact("drop", 313, 1.5, 1.72);
     impact("check", 934, 1.1, 0.88);
   }
   if (audio.state === "suspended") audio.resume();
@@ -53,14 +62,22 @@ function hit(name, delay = 0, volume = 1) {
 export function soundMove(m, own = true) {
   if (m.captured) {
     hit("clack", 0, 0.8);
-    hit("drop", 0.036);
+    hit("drop", 0.043);
   } else if (m.isKingsideCastle() || m.isQueensideCastle()) {
     hit("tap");
-    hit("reply", 0.09);
+    hit("reply", 0.112);
   } else hit(own ? "tap" : "reply");
-  if (m.san.endsWith("+") || m.promotion) hit("check", 0.087, 0.7);
+  if (/[+#]$/.test(m.san) || m.promotion) hit("check", 0.087, 0.7);
 }
 export function soundResult(type) {
   hit(type === "Defeat" ? "drop" : "tap", 0.08);
   hit(type === "Victory" ? "check" : type === "Draw" ? "tap" : "drop", 0.19);
+}
+
+export function previewSounds() {
+  unlock();
+  hit("tap");
+  hit("reply", 0.34);
+  hit("clack", 0.71, 0.8);
+  hit("drop", 0.753);
 }

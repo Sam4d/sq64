@@ -75,7 +75,7 @@ export function Preferences({
         </Select>
       </label>
       <label>
-        Evaluation bar
+        Evaluation bar in Play
         <input
           type="checkbox"
           checked={meter}

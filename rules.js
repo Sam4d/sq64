@@ -86,3 +86,9 @@ export function scheduleAttempt(old, correct, now = Date.now()) {
   const streak = correct ? (old?.streak || 0) + 1 : 0;
   return { streak, due: now + [1, 3, 7, 21][Math.min(3, streak)] * 86400000 };
 }
+
+// Target total reply time, including the engine search. Never reserve
+// more than 1/20 of the bot's remaining clock for presentation.
+export function replyDelay(seconds = Infinity, random = Math.random) {
+  return Math.round(Math.min(1000 + random() * 160, Math.max(0, seconds) * 50));
+}
