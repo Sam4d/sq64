@@ -92,6 +92,8 @@ import "./phone.css";
 import { StudyTools, StudyExport, useStudy } from "./StudyTools";
 import "./focus.css";
 import "./postgame.css";
+import "./interaction.css";
+import { Material, materialAt } from "./Material";
 const phoneScreen = window.matchMedia(
   "(max-width:850px) and (orientation:portrait), (max-width:600px)",
 );
@@ -340,6 +342,7 @@ function Trainer({ setName, choosePieces }) {
     () => new Chess(visible.at(-1)?.after || base),
     [base, visible],
   );
+  const material = useMemo(() => materialAt(game, visible), [game, visible]);
   const plan = usePlan(game);
   const repetition = useMemo(() => {
     const key = (f) => f.split(" ").slice(0, 4).join(" ");
@@ -992,6 +995,7 @@ function Trainer({ setName, choosePieces }) {
                 : "Stockfish 19"}
           </small>
         )}
+        {active && <Material color={c} {...material[c]} />}
         {active && !outcome && turn === c && <i className="dot" />}
         {c === (flip ? "b" : "w") && <PlanTools plan={plan} />}
         {setup && me ? (

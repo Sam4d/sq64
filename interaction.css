@@ -1,0 +1,265 @@
+/* Keep the hit area stationary as the face of the button depresses. */
+.app .panel .primary:not(.quiet .primary),
+.app .finish .primary {
+  --edge: #ba651a;
+  --depth: 4px;
+  background: linear-gradient(#ffcb73, #ffaf39);
+  color: #352008;
+  font-weight: 790;
+  letter-spacing: -0.35px;
+  text-shadow: 0 1px #fff5;
+  border: 0;
+  padding-block: 0 var(--depth);
+  box-shadow:
+    inset 0 1px #ffe3ab,
+    inset 0 calc(-1 * var(--depth)) var(--edge),
+    0 2px 4px #0002;
+  transition:
+    box-shadow 100ms,
+    padding 100ms,
+    filter 120ms;
+  transform: none;
+}
+.app .panel .primary.start {
+  font-size: 18px;
+  border-radius: 12px;
+}
+.app .panel .secondary,
+.app .finish .again button,
+.app .controls .icon,
+.app .time select {
+  box-shadow:
+    inset 0 1px #ffffff0d,
+    inset 0 -2px #0002;
+  font-weight: 650;
+}
+.app .panel .secondary:active:enabled,
+.app .finish .again button:active:enabled,
+.app .controls .icon:active:enabled {
+  box-shadow: inset 0 2px 3px #0002;
+}
+.app .setup :is(.seg, .choices) button.picked {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--accent) 25%, transparent);
+  font-weight: 720;
+}
+.setup .choices button {
+  position: relative;
+}
+.setup .choices svg.choiceTick {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  padding: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--surface);
+  background: var(--accent);
+  stroke-width: 3.5;
+}
+.setup .opponentSetup strong {
+  color: var(--accent);
+}
+.setup .time select:focus-visible,
+.setup input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .app .panel .primary:not(.quiet .primary):enabled:hover,
+  .app .finish .primary:enabled:hover {
+    filter: brightness(1.07);
+  }
+  .app .setup :is(.seg, .choices) button:not(.picked):hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .setup .matchName:hover b {
+    color: var(--accent);
+  }
+  .square:hover i {
+    background: #12281e75;
+  }
+  .square:hover i.capture {
+    background: transparent;
+    border-color: #12281e85;
+  }
+}
+.app .panel .primary:not(.quiet .primary):enabled:active,
+.app .finish .primary:enabled:active {
+  --depth: 1px;
+  padding-block: 3px 1px;
+  transition-duration: 45ms;
+  filter: brightness(0.97);
+}
+.playing .player {
+  container-type: inline-size;
+}
+.playing .clock {
+  flex: none;
+  transition:
+    color 160ms,
+    background-color 160ms;
+}
+.material,
+.taken {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+}
+.material {
+  min-width: 0;
+  overflow: hidden;
+}
+.taken {
+  gap: 0;
+  color: var(--muted);
+}
+.taken img {
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 0 1px #8889);
+}
+.material strong {
+  color: var(--accent);
+  margin-left: 2px;
+}
+@container (max-width: 540px) {
+  .player:has(.material) .engineNote {
+    display: none;
+  }
+}
+@container (max-width: 455px) {
+  .material .taken {
+    display: none;
+  }
+  .material:not(:has(strong)) {
+    display: none;
+  }
+}
+@container (max-width: 340px) {
+  .player .engineNote,
+  .player .dot,
+  .player .badge {
+    display: none;
+  }
+}
+.square .landing {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setup .picked > :is(img, svg),
+  .material strong,
+  .marker .grade,
+  .promotion button img {
+    animation: pop-in 220ms ease-out;
+  }
+  .playing .board .piece {
+    animation: ready 240ms var(--wave) ease-out;
+  }
+  .playing .board .piece.held {
+    animation-play-state: paused;
+    translate: none !important;
+  }
+  .board .square i {
+    animation: pop-in 135ms ease-out;
+  }
+  .board .square .landing {
+    border: 3px solid #fffbc6;
+    animation: land 270ms 95ms ease-out;
+  }
+  .board .square .landing.take {
+    border: 5px solid #fff3bf;
+    box-shadow: 0 0 0 3px #aa5b1766;
+  }
+  .board .square.check {
+    animation: warning 470ms ease-out;
+  }
+  .finish .portraitTile.won svg {
+    animation: crown 440ms 100ms backwards;
+  }
+  .finish .finishHeading > svg {
+    animation: pop-in 350ms ease-out;
+  }
+  .finish .quickGrades > div {
+    animation: ready 260ms ease-out;
+  }
+  .setup .matchName .rival,
+  .start svg {
+    transition: transform 160ms ease;
+  }
+  .setup .matchName:hover .rival {
+    transform: rotate(-5deg) scale(1.04);
+  }
+  .start:enabled:hover svg {
+    transform: translateX(2px);
+  }
+  .app nav button.current svg {
+    animation: pop-in 220ms ease-out;
+  }
+}
+@keyframes ready {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  45% {
+    translate: 0 -6%;
+  }
+}
+@keyframes pop-in {
+  from {
+    scale: 0.62;
+    opacity: 0.2;
+  }
+  72% {
+    scale: 1.08;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes land {
+  from {
+    scale: 0.58;
+    opacity: 0.92;
+  }
+  to {
+    scale: 1.18;
+    opacity: 0;
+  }
+}
+@keyframes warning {
+  from {
+    box-shadow: inset 0 0 0 6px #b22113;
+  }
+  to {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+}
+@keyframes crown {
+  from {
+    translate: 0 -14px;
+    opacity: 0;
+    rotate: 20deg;
+  }
+  70% {
+    translate: 0 3px;
+    rotate: -6deg;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+    rotate: 0deg;
+  }
+}

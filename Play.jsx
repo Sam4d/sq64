@@ -2,6 +2,7 @@ import { PieceSet, pieceUrl } from "./pieces";
 import { catStyle } from "./styles.js";
 import React from "react";
 import {
+  Check,
   Settings2,
   BrainCircuit,
   Cpu,
@@ -101,6 +102,7 @@ export function PlaySetup({
                 <img src={pieceUrl(setName, c, "k")} />
               )}
               {l}
+              {color === c && <Check className="choiceTick" />}
             </button>
           ))}
         </div>

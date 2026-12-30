@@ -405,6 +405,13 @@ const Surface = React.memo(function Surface({
           >
             {coords && i % 8 === 0 && <b>{s[1]}</b>}
             {coords && i >= 56 && <em>{s[0]}</em>}
+            {last?.to === s && (
+              <span
+                aria-hidden="true"
+                key={last.from}
+                className={last.captured ? "landing take" : "landing"}
+              />
+            )}
             {target && <i className={p ? "capture" : ""} />}
           </button>
         );
@@ -422,6 +429,7 @@ const Surface = React.memo(function Surface({
             style={{
               transform:
                 "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
+              "--wave": Math.abs((i % 8) - 3.5) * 24 + "ms",
               zIndex: s === last?.to ? 4 : 2,
             }}
             src={pieceUrl(setName, p.color, p.type)}
