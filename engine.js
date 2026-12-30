@@ -63,64 +63,86 @@ export function human(game, elo, rating, observed) {
 }
 // Stockfish resolves its WASM URL from the classic worker location hash.
 const workerURL = "/stockfish-worker.js#/stockfish-19-lite-single.wasm";
-// One reusable engine per role. A cancelled search is discarded with its worker.
+// Keep one warm UCI session per role. Stockfish reports a final bestmove
+// even after "stop", so drain that result before starting the latest job.
 export class Engine {
   warm() {
     if (this.worker) return;
     const worker = (this.worker = new Worker(workerURL));
-    // Loading the script early lets the worker compile WASM while settings are open.
-    worker.onerror = () => this.dispose();
-  }
-  search(fen, depth, level, lines, ms, callback, native) {
-    if (this.running) this.dispose();
-    let worker = (this.worker ??= new Worker(workerURL));
-    this.running = true;
-    let analysis = [];
-    const finish = (move) => {
-      clearTimeout(this.timer);
-      this.running = false;
-      callback(move, analysis);
+    this.options = new Map();
+    worker.onerror = () => {
+      if (this.worker === worker) this.fail();
     };
-    const fail = () => {
-      this.dispose();
-      finish(null);
-    };
-    this.timer = setTimeout(fail, ms + 8000);
-    function go() {
-      for (const [name, val] of [
-        ["UCI_LimitStrength", native ? "true" : "false"],
-        ...(native ? [["UCI_Elo", native]] : []),
-        ["Skill Level", level],
-        ["MultiPV", lines],
-      ])
-        worker.postMessage("setoption name " + name + " value " + val);
-      worker.postMessage("position fen " + fen);
-      worker.postMessage("go depth " + depth + " movetime " + ms);
-    }
     worker.onmessage = ({ data }) => {
+      if (this.worker !== worker) return;
       if (data === "uciok") {
         this.ready = true;
-        worker.postMessage("setoption name Hash value 16");
-        go();
-      }
-      if (data?.analysis) {
-        analysis = data.analysis;
-        finish(data.move);
+        this.option("Hash", 16);
+        this.start();
+      } else if (data?.analysis && this.current) {
+        const done = this.current;
+        this.current = null;
+        clearTimeout(this.timer);
+        if (!done.cancelled) done.callback(data.move, data.analysis);
+        this.start();
       }
     };
-    worker.onerror = fail;
-    if (this.ready) go();
-    else worker.postMessage("uci");
-    return () => {
-      if (this.worker === worker && this.running && worker.onerror === fail)
-        this.dispose();
-    };
+    this.timer = setTimeout(() => this.fail(), 8000);
+    worker.postMessage("uci");
+  }
+  option(name, value) {
+    if (this.options.get(name) === value) return;
+    this.worker.postMessage("setoption name " + name + " value " + value);
+    this.options.set(name, value);
+  }
+  start() {
+    if (!this.ready || this.current) return;
+    clearTimeout(this.timer);
+    if (!this.next) return;
+    const job = (this.current = this.next);
+    this.next = null;
+    this.option("UCI_LimitStrength", job.native ? "true" : "false");
+    if (job.native) this.option("UCI_Elo", job.native);
+    this.option("Skill Level", job.level);
+    this.option("MultiPV", job.lines);
+    this.worker.postMessage("position fen " + job.fen);
+    this.worker.postMessage("go depth " + job.depth + " movetime " + job.ms);
+    this.timer = setTimeout(() => this.fail(), job.ms + 8000);
+  }
+  cancel(job) {
+    if (this.next === job) this.next = null;
+    if (this.current !== job || job.cancelled) return;
+    job.cancelled = true;
+    this.worker.postMessage("stop");
+    // Recover if a browser build of Stockfish cannot interrupt a search.
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const next = this.next;
+      this.dispose();
+      if (next) {
+        this.next = next;
+        this.warm();
+      }
+    }, 500);
+  }
+  search(fen, depth, level, lines, ms, callback, native) {
+    if (this.current) this.cancel(this.current);
+    const job = { fen, depth, level, lines, ms, callback, native };
+    this.next = job;
+    this.warm();
+    this.start();
+    return () => this.cancel(job);
+  }
+  fail() {
+    const job = this.next ?? this.current;
+    this.dispose();
+    if (job && !job.cancelled) job.callback(null, []);
   }
   dispose() {
     clearTimeout(this.timer);
     this.worker?.terminate();
     this.worker = null;
-    this.running = false;
+    this.next = this.current = null;
     this.ready = false;
   }
 }

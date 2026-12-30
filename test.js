@@ -114,3 +114,26 @@ assert.equal(
   replyDelay(60, () => 0.5, "Instant"),
   0,
 );
+
+// Give Saher positions where the named tactic really exists.
+import { comment, explanation } from "./dialogue.js";
+const fork = new Chess("3k3r/8/8/4N3/8/8/8/4K3 w - - 0 1");
+assert.match(explanation(fork, "e5f7"), /king on d8 and the rook on h8.+fork/i);
+assert.equal(fork.turn(), "w");
+const rooks = new Chess("4k3/8/8/8/8/8/R6R/4K3 w - - 0 1");
+assert.match(explanation(rooks, "a2b2"), /rooks protect each other/);
+assert.match(explanation(new Chess(), "g1f3"), /off the back rank/);
+const fools = new Chess();
+for (const san of ["f3", "e5"]) fools.move(san);
+const g4 = fools.move("g4");
+const blunder = {
+  label: "Blunder",
+  best: "e2e4",
+  bestSan: "e4",
+  loss: 0.8,
+  reply: "d8h4",
+  note: "Mate in one.",
+};
+assert.match(comment(blunder, g4, 2), /mate with Qh4#.+e2–e4/);
+assert.match(comment(blunder, g4, 2, false), /Mate in one/);
+assert.match(explanation(fools, "d8h4"), /Checkmate/);

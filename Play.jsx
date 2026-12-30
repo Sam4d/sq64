@@ -231,8 +231,10 @@ export function useTurns({
   effect(() => {
     if (!premove || turn !== side || !active || outcome) return;
     pre("");
-    if (game.moves({ verbose: true }).some((m) => m.lan === premove))
-      commit(premove);
+    const candidate = game
+      .moves({ square: premove.slice(0, 2), verbose: true })
+      .find((m) => m.lan === premove);
+    if (candidate) commit(premove, candidate);
     else say("That premove is no longer legal. Your turn.");
   }, [game, premove]);
   effect(() => {

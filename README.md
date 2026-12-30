@@ -79,3 +79,9 @@ Stockfish runs C++ compiled to WebAssembly in a dedicated worker. The worker sen
 - Run `npm test` and `npm run test:interaction` for rules, move identity and input checks.
 - Run `node position-benchmark.js` to compare CPU times for a fixed game. Warm results require two consecutive moves on the same server instance. These timings exclude network and database work.
 - Build with `npm run build`, start `npx vite preview` and set `URL` to the preview origin. Run `node worker-test.js` to compare the original and batched Stockfish output, `STRICT=1 node drag-test.js` to measure event handling in Chromium and `node bot-pace-test.js` to measure replies. Set `CHROME` to a local Chromium executable if needed. The touch test uses 4× CPU throttling. Event timings exclude screen presentation.
+
+## Board motion and interrupted searches
+
+Settings → Piece movement controls moves made by tapping and engine replies. Smooth takes 180 ms, Fast takes 100 ms, and Instant removes the transition. Reduced motion overrides these preferences. A successful drag lands immediately. The separate bot reply speed controls how long the opponent waits before moving.
+
+With the same preview URL as above, run `node motion-test.js` to check touch and mouse drops, the destination outline, the speed selector and reduced motion. Run `node search-test.js` to interrupt a depth-24 analysis and confirm that the same Stockfish worker returns the replacement depth-8 analysis. Each engine keeps only the latest pending request while waiting for the previous search to stop.

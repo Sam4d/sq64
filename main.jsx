@@ -41,7 +41,7 @@ import "@fontsource/courier-prime/latin-700.css";
 import "@fontsource/ibm-plex-serif/latin-500.css";
 import "./style.css";
 import { Evaluation } from "./Evaluation";
-import { comment, verdict, finalWords } from "./dialogue";
+import { comment, verdict, finalWords, explanation } from "./dialogue";
 import { unlock, soundMove, cue, enableSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
 import { Opponent, catName, names } from "./Opponent";
@@ -120,51 +120,6 @@ const initial = new Chess().fen();
 function line(fen, moves) {
   let g = new Chess(fen);
   return moves.map((x) => playUci(g, x).san).join(" ");
-}
-function explanation(g, m) {
-  let c = new Chess(g.fen()),
-    a = playUci(c, m);
-  let why = a.san.endsWith("#")
-    ? "That’s checkmate."
-    : a.isKingsideCastle() || a.isQueensideCastle()
-      ? "Castle to shelter your king and activate the rook."
-      : c.inCheck()
-        ? "This gives check and forces a response."
-        : a.captured
-          ? "You capture a " + pieceName[a.captured] + "."
-          : a.promotion
-            ? "Promote to a " + pieceName[a.promotion] + "."
-            : null;
-  let threats = c
-    .board()
-    .flat()
-    .filter(
-      (p) =>
-        p &&
-        p.color === c.turn() &&
-        c.attackers(p.square, a.color).includes(a.to),
-    )
-    .sort((a, b) => "pnbrqk".indexOf(b.type) - "pnbrqk".indexOf(a.type));
-  if (!why && threats.length)
-    why =
-      "This attacks the " +
-      pieceName[threats[0].type] +
-      " on " +
-      threats[0].square +
-      ".";
-  if (!why && "nb".includes(a.piece) && "18".includes(a.from[1]))
-    why = "Develop your " + pieceName[a.piece] + " off the back rank.";
-  return (
-    a.san +
-    " · Move your " +
-    pieceName[a.piece] +
-    " from " +
-    a.from +
-    " to " +
-    a.to +
-    ". " +
-    (why || "Look for your opponent’s best reply.")
-  );
 }
 function route() {
   return (
@@ -267,6 +222,7 @@ function Trainer({ setName, choosePieces }) {
     [modal, show] = state(""),
     [elo, setElo] = saved("elo", 1200),
     [rating, rate] = saved("rating", 1000),
+    [motion, setMotion] = saved("pieceMotion", "Smooth"),
     [botPace, setBotPace] = saved("botPace", "Natural"),
     [engine, setEngine] = saved("engine", "Maia"),
     [color, setColor] = state(resume?.side ?? "w"),
@@ -691,7 +647,7 @@ function Trainer({ setName, choosePieces }) {
         box.scrollTop = btn.offsetTop - box.offsetTop - box.clientHeight / 2;
     });
     return () => cancelAnimationFrame(frame);
-  }, [moves, cursor, grades]);
+  }, [moves, cursor]);
   function navigateMoves(next) {
     const m = all[next > cursor ? next - 1 : cursor - 1];
     if (next !== cursor && m) soundMove(m, m.color === side);
@@ -1125,6 +1081,14 @@ function Trainer({ setName, choosePieces }) {
     !premove &&
     !plan.drawing &&
     !pet;
+  const gradeText =
+    coached &&
+    active &&
+    lastMine >= 0 &&
+    feedback?.label &&
+    feedback.lan === all[lastMine].lan
+      ? comment(feedback, all[lastMine], lastMine)
+      : "";
   const advice = quietIdle
     ? ""
     : active &&
@@ -1144,12 +1108,8 @@ function Trainer({ setName, choosePieces }) {
             : msg ||
               (active && resultName ? finalWords[resultName] : null) ||
               (coached && active && lastMine >= 0
-                ? feedback?.label
-                  ? all[lastMine].san +
-                    " · " +
-                    feedback.label +
-                    ". " +
-                    comment(feedback, all[lastMine], lastMine)
+                ? gradeText
+                  ? gradeText
                   : feedback?.error
                     ? "I couldn’t evaluate that move."
                     : "Checking " + all[lastMine].san + "…"
@@ -1199,6 +1159,19 @@ function Trainer({ setName, choosePieces }) {
         locked={active && !!time && !outcome}
       />
     );
+  const quickReview = phone && coached && active && !outcome;
+  const reviewButton = moves.length > 0 && (!time || !active || outcome) && (
+    <button
+      className={quickReview ? "quickReview" : "secondary"}
+      onClick={() => {
+        openReport(current());
+        window.scrollTo(0, 0);
+      }}
+    >
+      <ChartNoAxesCombined />
+      Review game
+    </button>
+  );
   const historyPanel =
     setup || training ? null : (
       <>
@@ -1207,6 +1180,7 @@ function Trainer({ setName, choosePieces }) {
             {coach && <i className={"toMove " + turn} />}
             {outcome || sides[turn] + " to move"}
           </h2>
+          {quickReview && reviewButton}
           {coach && <PlanTools plan={plan} />}
           <Icon title="Flip board" onClick={() => setFlip(!flip)}>
             <FlipVertical2 />
@@ -1334,7 +1308,7 @@ function Trainer({ setName, choosePieces }) {
         )}
         <details
           className="extraActions"
-          open={!quiet && !coach}
+          open={!quiet && !coach && !(phone && active && !outcome)}
           key={String(quiet)}
         >
           <summary>{coach ? "Board tools" : "More actions"}</summary>
@@ -1355,18 +1329,7 @@ function Trainer({ setName, choosePieces }) {
                 New game
               </button>
             )}
-            {moves.length > 0 && (!time || !active || outcome) && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  openReport(current());
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <ChartNoAxesCombined />
-                Review game
-              </button>
-            )}
+            {!quickReview && reviewButton}
             <Share game={game} />
             {active && !past && !outcome && turn === side && (
               <button
@@ -1457,15 +1420,22 @@ function Trainer({ setName, choosePieces }) {
       />
       <div className="speechBubble">
         <b>Saher</b>{" "}
-        <small>
-          {pet
-            ? "Saher says"
-            : hint.length === 2
-              ? "Piece hint"
-              : hint
-                ? "Suggested move"
-                : "Tap for a tip"}
-        </small>
+        {gradeText && advice === gradeText && !pet && !plan.drawing ? (
+          <span className="coachGrade" aria-live="polite">
+            {all[lastMine].san} <Badge label={feedback.label} />
+            <span aria-hidden="true">{feedback.label}</span>
+          </span>
+        ) : (
+          <small>
+            {pet
+              ? "Saher says"
+              : hint.length === 2
+                ? "Piece hint"
+                : hint
+                  ? "Suggested move"
+                  : "Tap for a tip"}
+          </small>
+        )}
         <p aria-live="polite" key={String(pet || advice)}>
           {plan.drawing
             ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
@@ -1480,6 +1450,7 @@ function Trainer({ setName, choosePieces }) {
     <div
       className={"app" + (inGame ? " inGame" : "") + (menu ? " expanded" : "")}
       data-theme={resolveBoard(palette, night)}
+      data-motion={motion}
       onKeyDown={() => {
         if (sound) unlock();
       }}
@@ -1869,6 +1840,18 @@ function Trainer({ setName, choosePieces }) {
                   </label>
                 </div>
                 <SoundPreview />
+                <label>
+                  Piece movement
+                  <select
+                    aria-label="Piece movement"
+                    value={motion}
+                    onChange={(e) => setMotion(e.target.value)}
+                  >
+                    <option>Smooth</option>
+                    <option>Fast</option>
+                    <option>Instant</option>
+                  </select>
+                </label>
                 <label>
                   Bot reply speed
                   <select

@@ -26,7 +26,6 @@ const Piece = React.memo(function Piece({
       className="piece"
       style={{
         transform: transforms[index],
-        "--wave": Math.abs((index % 8) - 3.5) * 24 + "ms",
         zIndex: front ? 4 : 2,
       }}
       src={pieceUrl(setName, code[0], code[1])}
@@ -176,6 +175,7 @@ const Surface = React.memo(function Surface({
   const start = useRef(null);
   const boardRef = useRef(null);
   const dropped = useRef(null);
+  const hover = useRef(null);
   const squares = flip ? blackSquares : whiteSquares;
   const checked = useMemo(() => (game.inCheck() ? game.turn() : null), [game]);
   // Keep manual drops on the destination through the React commit. A
@@ -184,6 +184,15 @@ const Surface = React.memo(function Surface({
     const a = dropped.current;
     if (!a) return;
     dropped.current = null;
+    // A drop has already travelled with the pointer. Prevent a second glide
+    // from the last pointer sample to the centre of the destination.
+    if (a.el.dataset.square === a.target) {
+      const el = a.el;
+      el.classList.add("placed");
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => el.classList.remove("placed")),
+      );
+    }
     clearDrag(a);
   });
 
@@ -278,7 +287,11 @@ const Surface = React.memo(function Surface({
         return;
       }
       e.currentTarget.setPointerCapture(e.pointerId);
-      marking.current = { square: s, id: e.pointerId };
+      marking.current = {
+        square: s,
+        id: e.pointerId,
+        bounds: boardRef.current.getBoundingClientRect(),
+      };
       return;
     }
     if (e && e.button !== 0) return;
@@ -312,7 +325,10 @@ const Surface = React.memo(function Surface({
     select(!e && selected === s ? null : s);
   }
   function locate(e) {
-    const r = start.current?.bounds ?? boardRef.current.getBoundingClientRect();
+    const r =
+      start.current?.bounds ??
+      marking.current?.bounds ??
+      boardRef.current.getBoundingClientRect();
     return {
       x: ((e.clientX - r.x) * 8) / r.width,
       y: ((e.clientY - r.y) * 8) / r.height,
@@ -321,6 +337,7 @@ const Surface = React.memo(function Surface({
   // Drag offsets never overwrite the position React owns. Discarding the
   // offset always reveals the latest position, even after a bot capture.
   function clearDrag(a) {
+    if (hover.current) hover.current.hidden = true;
     a.el.classList.remove("held");
     a.el.style.removeProperty("--drag");
   }
@@ -353,10 +370,22 @@ const Surface = React.memo(function Surface({
       const r = a.bounds;
       const x = ((e.clientX - r.left) * 800) / r.width - 50,
         y = ((e.clientY - r.top) * 800) / r.height - 50;
+      // Keep the drop outline on a separate layer. Only change it when
+      // crossing a square boundary, even on high-frequency pointer input.
+      const file = Math.floor((x + 50) / 100),
+        rank = Math.floor((y + 50) / 100);
+      const index =
+        file >= 0 && file < 8 && rank >= 0 && rank < 8 ? rank * 8 + file : -1;
+      if (index !== a.index) {
+        a.index = index;
+        hover.current.hidden = index < 0 || squares[index] === a.s;
+        if (index >= 0) hover.current.style.transform = transforms[index];
+      }
       a.el.style.setProperty("--drag", "translate3d(" + x + "%," + y + "%,0)");
     }
     function refresh() {
-      if (start.current) start.current.bounds = board.getBoundingClientRect();
+      const active = start.current ?? marking.current;
+      if (active) active.bounds = board.getBoundingClientRect();
     }
     function cancel(e) {
       if (e.type === "blur" || start.current?.id === e.pointerId) {
@@ -398,6 +427,7 @@ const Surface = React.memo(function Surface({
     const targets = new Set(legal.map((m) => m.to));
     for (let i = 0; i < 64; i++) {
       const s = squares[i],
+        key = ordinal[s],
         label = labels[i],
         target = targets.has(s);
       const occupied = label !== s;
@@ -416,13 +446,13 @@ const Surface = React.memo(function Surface({
           ? "check"
           : "") +
         (target ? (occupied ? " captureTarget" : " legalTarget") : "");
-      if (previousLabels.current[i] !== label) {
+      if (previousLabels.current[key] !== label) {
         nodes[i].setAttribute("aria-label", label);
-        previousLabels.current[i] = label;
+        previousLabels.current[key] = label;
       }
-      if (previousClasses.current[i] !== classes) {
+      if (previousClasses.current[key] !== classes) {
         nodes[i].className = classes;
-        previousClasses.current[i] = classes;
+        previousClasses.current[key] = classes;
       }
     }
   }, [
@@ -493,6 +523,7 @@ const Surface = React.memo(function Surface({
             !waiting &&
             !legal.some((m) => m.to === s && m.promotion)
           ) {
+            start.current.target = s;
             dropped.current = start.current;
             start.current = null;
           }
@@ -524,6 +555,7 @@ const Surface = React.memo(function Surface({
         />
       )}
       {images}
+      <span aria-hidden="true" hidden ref={hover} className="dropTarget" />
       {[...new Set([...marks, preview])]
         .filter((m) => m.length === 4)
         .map((m) => (

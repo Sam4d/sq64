@@ -108,12 +108,21 @@
   .promotion button img {
     animation: pop-in 220ms ease-out;
   }
-  .playing .board .piece {
-    animation: ready 240ms var(--wave) ease-out;
+  .app .board > .piece {
+    transition: transform var(--piece-time, 180ms)
+      cubic-bezier(0.23, 0.68, 0.33, 1);
   }
-  .playing .board .piece.held {
-    animation-play-state: paused;
-    translate: none !important;
+  .app[data-motion="Fast"] {
+    --piece-time: 100ms;
+  }
+  .app[data-motion="Instant"] {
+    --piece-time: 0ms;
+  }
+  .app[data-motion="Instant"] .board > .landing {
+    display: none;
+  }
+  .app .board > .piece:is(.held, .placed) {
+    transition: none;
   }
   .board .square:is(.legalTarget, .captureTarget)::after {
     animation: pop-in 135ms ease-out;
@@ -206,5 +215,73 @@
     translate: 0 0;
     opacity: 1;
     rotate: 0deg;
+  }
+}
+
+.board > .dropTarget {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12.5%;
+  height: 12.5%;
+  box-sizing: border-box;
+  box-shadow:
+    inset 0 0 0 3px #fffc,
+    inset 0 0 0 4px #15151555;
+  pointer-events: none;
+  z-index: 5;
+}
+.board > .dropTarget[hidden] {
+  display: none;
+}
+
+.app .speechBubble .coachGrade {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 5px;
+  margin-left: 6px;
+  font: 700 12px/1.15 var(--sans, sans-serif);
+  color: var(--ink);
+}
+.app .speechBubble .coachGrade .grade {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app.inGame main.playing .extraActions > summary {
+    display: list-item;
+    text-align: center;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 12px;
+    cursor: pointer;
+  }
+  .app.inGame main.playing .extraActions {
+    grid-column: 1/-1;
+  }
+}
+.app .positionHeader .quickReview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  background: transparent;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.app .positionHeader .quickReview svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app.inGame main.playing:not(.quiet) section > .saher .speechBubble {
+    align-self: stretch;
+    overscroll-behavior: contain;
+    padding-block: 4px;
   }
 }

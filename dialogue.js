@@ -1,3 +1,5 @@
+import { Chess } from "chess.js";
+import { playUci } from "./coordinates.js";
 const lines = {
   Brilliant: [
     "You just sacrificed material. On purpose, apparently.",
@@ -49,37 +51,152 @@ const lines = {
     "I’ve knocked things off tables with more planning.",
   ],
 };
+const names = {
+  p: "pawn",
+  n: "knight",
+  b: "bishop",
+  r: "rook",
+  q: "queen",
+  k: "king",
+};
+
+// Only describe facts visible in the position or the engine's actual reply.
+// A piece under attack is not necessarily free to take.
+export function idea(board, m) {
+  if (m.san.endsWith("#")) return "Checkmate. No square, no block, no rescue.";
+  if (m.isKingsideCastle() || m.isQueensideCastle())
+    return "Your king tucks away and the rook joins in. Two jobs, one move.";
+  if (m.promotion)
+    return (
+      "Your pawn becomes a " + names[m.promotion] + ". Quite the promotion."
+    );
+  if (m.isEnPassant())
+    return "Your pawn takes theirs as it slips past. En passant!";
+  const attacks = [];
+  for (const type of "kqrbn") {
+    for (const square of board.findPiece({ color: board.turn(), type })) {
+      if (board.attackers(square, m.color).includes(m.to))
+        attacks.push({ type, square });
+    }
+    if (attacks.length >= 2) break;
+  }
+  const target = ({ type, square }) => names[type] + " on " + square;
+  if (attacks.length > 1)
+    return (
+      "Your " +
+      names[m.piece] +
+      " attacks the " +
+      target(attacks[0]) +
+      " and the " +
+      target(attacks[1]) +
+      ". A fork!"
+    );
+  if (m.san.endsWith("+"))
+    return "Check. They have to deal with the king first.";
+  if (m.captured)
+    return "You take their " + names[m.captured] + " on " + m.to + ".";
+  if (attacks.length)
+    return (
+      "Your " + names[m.piece] + " attacks their " + target(attacks[0]) + "."
+    );
+  if (
+    "nb".includes(m.piece) &&
+    m.from[1] === (m.color === "w" ? "1" : "8") &&
+    m.from[1] !== m.to[1]
+  )
+    return (
+      "You bring the " +
+      names[m.piece] +
+      " off the back rank. Finally, some fresh air."
+    );
+  if (m.piece === "p" && ["e4", "d4", "e5", "d5"].includes(m.to))
+    return "Your pawn takes space in the center. Make them go around.";
+  if (
+    m.piece === "r" &&
+    board
+      .findPiece({ color: m.color, type: "r" })
+      .some((s) => s !== m.to && board.attackers(s, m.color).includes(m.to))
+  )
+    return "The rooks protect each other. My favorite buddy system.";
+  return "";
+}
+export function explanation(game, lan) {
+  const board = new Chess(game.fen()),
+    m = playUci(board, lan);
+  const action = m.san.startsWith("O-O")
+    ? "Castle " + (m.to[0] === "g" ? "kingside" : "queenside")
+    : "Move your " + names[m.piece] + " from " + m.from + " to " + m.to;
+  return (
+    m.san +
+    " · " +
+    action +
+    ". " +
+    (idea(board, m) || "Now look for their strongest reply.")
+  );
+}
+
+const comments = new WeakMap();
 export function comment(row, move, i, own = true) {
   if (!row?.label) return "";
-  const list = lines[row.label];
-  const quip = own
-    ? list[
-        (variation + i + move.to.charCodeAt(0) + Number(move.to[1])) %
-          list.length
-      ]
-    : row.loss > 0.075
-      ? "They slipped. Did you spot it?"
-      : "";
-  const names = { N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
-  if (own && row.loss > 0.075 && row.bestSan && row.best) {
-    const better = row.bestSan.startsWith("O-O")
-      ? "Try castling"
-      : "Try moving the " +
-        (names[row.bestSan[0]] || "pawn") +
-        " from " +
-        row.best.slice(0, 2) +
-        " to " +
-        row.best.slice(2, 4);
-    const reason = row.bestSan.endsWith("#")
-      ? " That’s checkmate."
-      : row.bestSan.endsWith("+")
-        ? " That puts their king in check."
-        : row.bestSan.includes("x")
-          ? " You get a capture there."
-          : "";
-    return quip + " " + better + "." + reason;
+  if (!own)
+    return (
+      (row.loss > 0.075 ? "They slipped. Did you spot it? " : "") + row.note
+    );
+  const old = comments.get(row);
+  if (old?.move === move) return old.text;
+  const list = lines[row.label] ?? ["Let’s take a closer look."];
+  const quip =
+    list[
+      (variation + i + move.to.charCodeAt(0) + Number(move.to[1])) % list.length
+    ];
+  const text = describe(row, move, quip);
+  comments.set(row, { move, text });
+  return text;
+}
+function describe(row, move, quip) {
+  if (row.loss > 0.075 && row.best && row.bestSan) {
+    const board = new Chess(move.before);
+    const better = playUci(board, row.best);
+    const tryThis = better.san.startsWith("O-O")
+      ? "Castle " + (better.to[0] === "g" ? "kingside" : "queenside")
+      : "Try " +
+        names[better.piece] +
+        " " +
+        better.from +
+        "–" +
+        better.to +
+        (better.promotion ? "=" + better.promotion.toUpperCase() : "");
+    if (better.san.endsWith("#"))
+      return tryThis + " for mate. The king was begging for a nap.";
+    if (row.reply) {
+      const reply = playUci(new Chess(move.after), row.reply);
+      if (reply.san.endsWith("#"))
+        return (
+          "They can mate with " +
+          reply.san +
+          ". " +
+          tryThis +
+          ". Nine lives, remember?"
+        );
+      if (reply.captured && reply.captured !== "p")
+        return (
+          reply.san +
+          " takes your " +
+          names[reply.captured] +
+          ". " +
+          tryThis +
+          ". We need that one."
+        );
+    }
+    const why = idea(board, better);
+    return tryThis + ". " + (why || quip);
   }
-  return [quip, row.note].filter(Boolean).join(" ");
+  if (row.label === "Book") return row.note + " " + quip;
+  if (row.label === "Forced" || row.label === "Brilliant")
+    return quip + " " + row.note.split(". ")[0].replace(/\.$/, "") + ".";
+  const detail = idea(new Chess(move.after), move);
+  if (detail) return detail.length > 52 ? detail : detail + " " + quip;
+  return quip + " " + row.note;
 }
 export function verdict(outcome, side) {
   if (outcome === "Draw") return "Draw";
@@ -96,22 +213,31 @@ export const finalWords = {
 export const clues = {
   r: [
     "See what you can do with your rook!",
+    "Look at the rook on {s}. Straight lines, crooked intentions.",
     "That rook has been paying rent. Put it to work.",
   ],
   n: [
     "The knight on {s} has places to be.",
+    "See that knight on {s}? Time for an L-shaped ambush.",
     "Try the knight on {s}. The horse has a plan.",
   ],
   b: [
     "Follow your bishop’s diagonal. I smell trouble.",
+    "Bishop on {s}. Check both diagonals before you pounce.",
     "Your bishop sees something. Squint with me.",
   ],
-  p: ["Give that little pawn a chance.", "Try a pawn. Tiny legs, big plans."],
+  p: [
+    "Pawn on {s}. Tiny, cheap, deeply annoying.",
+    "Give that little pawn a chance.",
+    "Try a pawn. Tiny legs, big plans.",
+  ],
   q: [
+    "Queen on {s}. Let her be dramatic for a reason.",
     "Your queen wants the spotlight. Obviously.",
     "Time for your queen to make an entrance.",
   ],
   k: [
+    "Look at your king on {s}. Royalty can help too.",
     "Try moving your king. Yes, he can walk.",
     "Your king has a job today. Shocking.",
   ],
