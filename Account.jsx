@@ -1,3 +1,4 @@
+import { GoogleButton, googleClientId } from "./GoogleButton";
 import { playUci } from "./coordinates.js";
 import { watchFriends } from "./friends";
 import { timeline } from "./analysis";
@@ -265,25 +266,33 @@ export default function Account({ friendsOnly = false }) {
   if (!identity.user)
     return (
       <div className="localStatus">
-        <button
-          className="primary"
-          disabled={working}
-          onClick={async () => {
-            workingSet(true);
-            try {
-              const { signIn } = await import("./utils/supabase/client");
-              await signIn(identity.client);
-            } catch (e) {
-              say(
-                e.message || "Couldn't start Google sign-in. Please try again.",
-              );
-            } finally {
-              workingSet(false);
-            }
-          }}
-        >
-          Sign in with Google
-        </button>
+        {googleClientId ? (
+          <GoogleButton
+            client={identity.client}
+            {...{ working, workingSet, say }}
+          />
+        ) : (
+          <button
+            className="primary"
+            disabled={working}
+            onClick={async () => {
+              workingSet(true);
+              try {
+                const { signIn } = await import("./utils/supabase/client");
+                await signIn(identity.client);
+              } catch (e) {
+                say(
+                  e.message ||
+                    "Couldn't start Google sign-in. Please try again.",
+                );
+              } finally {
+                workingSet(false);
+              }
+            }}
+          >
+            Sign in with Google
+          </button>
+        )}
         <form
           className="emailLink"
           onSubmit={async (e) => {

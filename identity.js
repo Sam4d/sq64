@@ -19,8 +19,14 @@ export function accountIdentity() {
             if (
               (event === "SIGNED_OUT" || event === "SIGNED_IN") &&
               original !== session?.user?.id
-            )
-              location.reload();
+            ) {
+              if (event === "SIGNED_IN") {
+                const target = new URL(location.href);
+                if (!target.searchParams.has("friends"))
+                  target.searchParams.set("profile", "1");
+                location.replace(target.href);
+              } else location.reload();
+            }
           });
           return { client, user: data.session?.user };
         })

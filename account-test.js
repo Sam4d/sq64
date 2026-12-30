@@ -1,4 +1,5 @@
 // Run against a local fixture build, never a live Supabase project.
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mergeProgress } from "./progress.js";
@@ -60,9 +61,43 @@ async function device(signed) {
     },
     { user, signed },
   );
+  if (process.env.GOOGLE_POPUP)
+    await p.route("https://accounts.google.com/gsi/client", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: `
+    window.google={accounts:{id:{
+      initialize(options){this.options=options},
+      renderButton(el){
+        const b=document.createElement("button");
+        b.textContent="Sign in with Google";
+        b.onclick=()=>this.options.callback({credential:this.options.ux_mode+"."+this.options.nonce});
+        el.appendChild(b);
+      }
+    }}};
+  `,
+      }),
+    );
   await p.route("https://sq64test.supabase.co/**", async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 200 });
+    if (req.url().includes("grant_type=id_token")) {
+      const { nonce, provider, id_token } = req.postDataJSON();
+      assert.equal(provider, "google");
+      assert.equal(
+        id_token,
+        "popup." + createHash("sha256").update(nonce).digest("hex"),
+      );
+      return route.fulfill({
+        json: {
+          user,
+          access_token: "fixture",
+          refresh_token: "test",
+          expires_in: 3600,
+          token_type: "bearer",
+        },
+      });
+    }
     if (req.url().includes("/auth/v1/token?grant_type=pkce")) {
       assert.equal(req.postDataJSON().auth_code, "sample");
       assert(req.postDataJSON().code_verifier);
@@ -135,13 +170,20 @@ try {
   await guest.getByLabel("Email address").fill("test@example.invalid");
   await guest.getByText("Email me a link").tap();
   await guest.getByText(/Open the sign-in link/).waitFor();
-  const auth = guest.waitForRequest((r) => r.url().includes("/authorize?"));
-  await guest.getByText("Sign in with Google").tap();
-  const params = new URL((await auth).url()).searchParams;
-  assert.equal(params.get("provider"), "google");
-  assert(params.has("code_challenge"));
-  await guest.waitForURL(/authorize/);
-  await guest.goto(url + "/?code=sample");
+  if (process.env.GOOGLE_POPUP) {
+    await guest.getByText("Sign in with Google").tap();
+    await guest.getByText("Progress synced").waitFor();
+    assert.equal(new URL(guest.url()).origin, new URL(url).origin);
+    console.log("Popup nonce, token exchange and same-origin session passed");
+  } else {
+    const auth = guest.waitForRequest((r) => r.url().includes("/authorize?"));
+    await guest.getByText("Sign in with Google").tap();
+    const params = new URL((await auth).url()).searchParams;
+    assert.equal(params.get("provider"), "google");
+    assert(params.has("code_challenge"));
+    await guest.waitForURL(/authorize/);
+    await guest.goto(url + "/?code=sample");
+  }
   await guest.getByText("Progress synced").waitFor();
   assert(!guest.url().includes("code="));
   await guest.reload();
@@ -200,7 +242,7 @@ try {
   assert.equal(row.progress.rating, 777);
   assert(row.progress.done.includes("Guest course"));
   console.log(
-    "Google PKCE callback, offline recovery, initial cloud save, scoped progress, two devices and friend invitations passed using fixture responses",
+    "Account login, offline recovery, initial cloud save, scoped progress, two devices and friend invitations passed using fixture responses",
   );
 } finally {
   await b.close();
