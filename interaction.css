@@ -1,49 +1,3 @@
-/* Keep the hit area stationary as the face of the button depresses. */
-.app .panel .primary:not(.quiet .primary),
-.app .finish .primary {
-  --edge: #ba651a;
-  --depth: 4px;
-  background: linear-gradient(#ffcb73, #ffaf39);
-  color: #352008;
-  font-weight: 790;
-  letter-spacing: -0.35px;
-  text-shadow: 0 1px #fff5;
-  border: 0;
-  padding-block: 0 var(--depth);
-  box-shadow:
-    inset 0 1px #ffe3ab,
-    inset 0 calc(-1 * var(--depth)) var(--edge),
-    0 2px 4px #0002;
-  transition:
-    box-shadow 100ms,
-    padding 100ms,
-    filter 120ms;
-  transform: none;
-}
-.app .panel .primary.start {
-  font-size: 18px;
-  border-radius: 12px;
-}
-.app .panel .secondary,
-.app .finish .again button,
-.app .controls .icon,
-.app .time select {
-  box-shadow:
-    inset 0 1px #ffffff0d,
-    inset 0 -2px #0002;
-  font-weight: 650;
-}
-.app .panel .secondary:active:enabled,
-.app .finish .again button:active:enabled,
-.app .controls .icon:active:enabled {
-  box-shadow: inset 0 2px 3px #0002;
-}
-.app .setup :is(.seg, .choices) button.picked {
-  background: var(--selected);
-  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
-  box-shadow: inset 0 -2px color-mix(in srgb, var(--accent) 25%, transparent);
-  font-weight: 720;
-}
 .setup .choices button {
   position: relative;
 }
@@ -68,10 +22,6 @@
   outline-offset: 3px;
 }
 @media (hover: hover) {
-  .app .panel .primary:not(.quiet .primary):enabled:hover,
-  .app .finish .primary:enabled:hover {
-    filter: brightness(1.07);
-  }
   .app .setup :is(.seg, .choices) button:not(.picked):hover {
     background: var(--hover);
     color: var(--ink);
@@ -86,13 +36,6 @@
     background: transparent;
     border-color: #12281e85;
   }
-}
-.app .panel .primary:not(.quiet .primary):enabled:active,
-.app .finish .primary:enabled:active {
-  --depth: 1px;
-  padding-block: 3px 1px;
-  transition-duration: 45ms;
-  filter: brightness(0.97);
 }
 .playing .player {
   container-type: inline-size;

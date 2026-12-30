@@ -1,6 +1,7 @@
 import React from "react";
 import { theme, previewSound } from "./sound";
-import { ChevronDown, Volume2 } from "lucide-react";
+import { pieceUrl } from "./pieces";
+import { Sun, Moon, ChevronDown, Volume2 } from "lucide-react";
 export function Icon({ title, children, onClick }) {
   return (
     <button className="icon" title={title} aria-label={title} onClick={onClick}>
@@ -43,9 +44,69 @@ export function Rating({ value, onChange, label = "Opponent rating" }) {
   );
 }
 
+const boards = [
+  "Auto",
+  "Brutalist Light",
+  "Brutalist Dark",
+  "Olive",
+  "Sage",
+  "Slate",
+  "Walnut",
+];
+
+export function resolveBoard(palette, night) {
+  if (palette !== "Auto" && boards.includes(palette)) return palette;
+  return night ? "Brutalist Dark" : "Brutalist Light";
+}
+
+export function Appearance({ night, dark, palette, setPalette, setName }) {
+  return (
+    <div className="appearance">
+      <div className="seg" role="group" aria-label="Interface">
+        <button aria-pressed={!night} onClick={() => dark(false)}>
+          <Sun />
+          Light
+        </button>
+        <button aria-pressed={night} onClick={() => dark(true)}>
+          <Moon />
+          Dark
+        </button>
+      </div>
+      <label>
+        Board
+        <Select
+          aria-label="Board"
+          value={palette}
+          onChange={(e) => setPalette(e.target.value)}
+        >
+          {boards.map((name) => (
+            <option value={name} key={name}>
+              {name === "Auto" ? "Match interface" : name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <div className="boardSamples">
+        {boards.slice(1, 3).map((name) => (
+          <button
+            key={name}
+            data-theme={name}
+            aria-pressed={palette === name}
+            onClick={() => setPalette(name)}
+          >
+            <span aria-hidden="true">
+              <img alt="" src={pieceUrl(setName, "w", "n")} />
+              <img alt="" src={pieceUrl(setName, "b", "n")} />
+            </span>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Preferences({
-  palette,
-  setPalette,
   setName,
   choosePieces,
   meter,
@@ -59,14 +120,6 @@ export function Preferences({
 }) {
   return (
     <>
-      <label>
-        Board{" "}
-        <Select value={palette} onChange={(e) => setPalette(e.target.value)}>
-          {["Olive", "Sage", "Slate", "Walnut"].map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </Select>
-      </label>
       <label>
         Pieces
         <Select

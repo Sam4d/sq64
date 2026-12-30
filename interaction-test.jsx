@@ -3,6 +3,20 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
 import Board from "./Board";
+import { Appearance, resolveBoard } from "./Settings";
+
+for (const night of [true, false]) {
+  const palette = resolveBoard("Auto", night);
+  assert.equal(palette, night ? "Brutalist Dark" : "Brutalist Light");
+  assert.equal(resolveBoard(palette, !night), palette);
+  assert.equal(resolveBoard("Walnut", night), "Walnut");
+  const panel = render(
+    <Appearance night={night} palette={palette} setName="flat" />,
+  );
+  assert.equal(panel.match(/aria-pressed="true"/g)?.length, 2);
+  assert.match(panel, /Match interface/);
+  assert.match(panel, /flat\/wN.svg/);
+}
 import { PlaySetup } from "./Play";
 import { materialAt, Material } from "./Material";
 

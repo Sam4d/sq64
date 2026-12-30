@@ -7,6 +7,12 @@ Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `np
 - Coach supports PGN replay, FEN positions, opening search, up to four clickable Stockfish lines scored from White’s perspective, PGN export and up to 12 alternative lines per study session. Saher uses rules for move explanations. Courses include 82 guided exercises in nine tracks with move-specific feedback. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
 - Progress and settings live in local storage on one browser. There is no account service or cross-device sync.
 
+## Appearance
+
+Choose Light or Dark in Settings. The board follows the interface by default. Select a preview to lock the board to that palette, or choose Match interface to restore automatic switching. Olive, Sage, Slate and Walnut remain available in the Board menu.
+
+![Brutalist Light and Brutalist Dark after 1. e4 c5 2. Nf3 d6 3. d4](docs/boards.png)
+
 ## Verification
 
 Run `npm test` for the core suite and `npm run test:puzzles` to replay all 60,126 puzzles across 32 packs. Run `URL=http://localhost:4173 STRICT=1 node drag-test.js` to check touch and mouse handling and `URL=http://localhost:4173 node study-test.js` to check analysis and shared puzzles. Run `npx playwright install chromium`, start `npx vite preview` after building and run `node smoke.js` in a second terminal. Set URL to test a deployed site or CHROME to use an existing browser. To regenerate the data run `python3 prepare.py` with zstd installed and the five opening TSVs and Lichess CSV.zst in the parent folder. The raw files are excluded from deployment.

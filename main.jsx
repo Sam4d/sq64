@@ -85,7 +85,14 @@ import { PuzzlePanel, personalPuzzles, usePuzzlePicker } from "./Puzzles";
 import { SavedGames } from "./GameTools";
 
 import { PlaySetup, useTurns } from "./Play";
-import { Preferences, Icon, Rating, SoundPreview } from "./Settings";
+import {
+  Appearance,
+  resolveBoard,
+  Preferences,
+  Icon,
+  Rating,
+  SoundPreview,
+} from "./Settings";
 import "./learning.css";
 import "./saher.css";
 import "./phone.css";
@@ -93,6 +100,7 @@ import { StudyTools, StudyExport, useStudy } from "./StudyTools";
 import "./focus.css";
 import "./postgame.css";
 import "./interaction.css";
+import "./swiss.css";
 import { Material, materialAt } from "./Material";
 const phoneScreen = window.matchMedia(
   "(max-width:850px) and (orientation:portrait), (max-width:600px)",
@@ -245,7 +253,7 @@ function Trainer({ setName, choosePieces }) {
     [coords, setCoords] = saved("coords", true),
     [depth, setDepth] = saved("depth", 14),
     [lines, setLines] = saved("lines", 2),
-    [palette, setPalette] = saved("boardPalette", "Olive");
+    [palette, setPalette] = saved("swissBoardPalette", "Auto");
   const [base, setBase] = state(resume?.base ?? initial),
     [moves, record] = state(resume?.moves ?? []),
     [cursor, seek] = state(resume?.moves.length ?? 0),
@@ -575,6 +583,9 @@ function Trainer({ setName, choosePieces }) {
   }, [engine, play]);
   effect(() => {
     document.documentElement.dataset.mode = night ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]').content = night
+      ? "#101013"
+      : "#f4f1e6";
   }, [night]);
   const log = useRef();
   const explorer = useMemo(() => {
@@ -1409,7 +1420,7 @@ function Trainer({ setName, choosePieces }) {
   return (
     <div
       className={"app" + (menu ? " expanded" : "")}
-      data-theme={palette}
+      data-theme={resolveBoard(palette, night)}
       onKeyDown={() => {
         if (sound) unlock();
       }}
@@ -1862,6 +1873,9 @@ function Trainer({ setName, choosePieces }) {
               />
             ) : modal === "Settings" ? (
               <>
+                <Appearance
+                  {...{ night, dark, palette, setPalette, setName }}
+                />
                 <div className="row">
                   <label>
                     Move sounds
@@ -1887,8 +1901,6 @@ function Trainer({ setName, choosePieces }) {
                 </label>
                 <Preferences
                   {...{
-                    palette,
-                    setPalette,
                     setName,
                     choosePieces,
                     meter,
