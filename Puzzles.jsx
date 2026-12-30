@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import React from "react";
 import { Lightbulb, ArrowRight, RotateCcw } from "lucide-react";
 import { Select } from "./Settings";
@@ -8,19 +9,24 @@ export function personalPuzzles(games) {
   const items = [];
   for (const g of games) {
     if (!g.rows?.length) continue;
-    const board = new Chess(g.base);
+
     for (const [i, r] of g.rows.entries()) {
       if (!r?.lan) break;
       if (r.color === g.side && r.loss > 0.075 && r.best && r.best !== r.lan)
         items.push([
-          board.fen(),
+          // Older backups lack puzzleFen. Replay only the selected puzzle.
+          r.puzzleFen ??
+            (() => {
+              const board = new Chess(g.base);
+              for (let n = 0; n < i; n++) playUci(board, g.rows[n].lan);
+              return board.fen();
+            }),
           r.best,
           null,
           r.label + " · " + g.opponent,
           "game-" + g.id + "-" + i,
           r.baseline,
         ]);
-      board.move(r.lan);
     }
   }
   return items;
@@ -212,6 +218,10 @@ export function usePuzzlePicker({
   const [loading, wait] = React.useState(false),
     [error, fail] = React.useState("");
   const token = React.useRef(0);
+  const own = React.useMemo(
+    () => new Map(personal.map((row) => [row[4], row])),
+    [personal],
+  );
   const repeats = React.useMemo(() => new Set(seen), [seen]);
   React.useEffect(() => {
     if (puzzle && !task) {
@@ -234,7 +244,7 @@ export function usePuzzlePicker({
     fail("");
     try {
       const queue = retry ? missed : t === "All themes" ? due : [];
-      const own = new Map(personal.map((row) => [row[4], row]));
+
       const available = (id) => !id.startsWith("game-") || own.has(id);
       const id =
         sharedId ||
@@ -282,14 +292,21 @@ export function usePuzzlePicker({
   }
   function loadPuzzle([f, m, level, tags, id, baseline]) {
     if (level === null) {
+      if (typeof f === "function") f = f();
       const g = new Chess(f);
       reset(f, g.turn(), { line: [m], id, tags, baseline, personal: true });
       return;
     }
     let [first, ...line] = m.split(" "),
       g = new Chess(f);
-    g.move(first);
-    reset(g.fen(), g.turn(), { line, id, level, tags, first: g.history()[0] });
+    const firstMove = playUci(g, first);
+    reset(firstMove.after, g.turn(), {
+      line,
+      id,
+      level,
+      tags,
+      first: firstMove.san,
+    });
   }
   return { nextPuzzle, loading, error };
 }

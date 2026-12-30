@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import { Chess } from "chess.js";
 export function splitGames(text) {
   return text
@@ -69,10 +70,7 @@ export function checkGame(g) {
   )
     throw Error("Invalid game");
   const board = new Chess(g.base);
-  for (const lan of g.moves) {
-    if (typeof lan !== "string" || board.move(lan).lan !== lan)
-      throw Error("Invalid move");
-  }
+  for (const lan of g.moves) playUci(board, lan);
   // Regrade restored positions locally. Never trust move suggestions embedded in files.
   return {
     ...g,

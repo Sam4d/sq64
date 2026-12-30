@@ -1,4 +1,23 @@
+import { playUci } from "./coordinates.js";
 import { Chess } from "chess.js";
+// A warm server instance can continue a position, including its repetition
+// history. The database revision is still the authority. Check the full move
+// sequence, even after a failed update or two simultaneous requests.
+const positions = new Map();
+function takePosition(id, moves) {
+  const previous = positions.get(id);
+  positions.delete(id);
+  if (
+    previous &&
+    previous.line.length === moves.length &&
+    moves.every((move, i) => move === previous.line[i])
+  )
+    return previous.game;
+  const game = new Chess();
+  for (const move of moves) playUci(game, move);
+  return game;
+}
+
 export function changeMatch(match, id, action, move) {
   const { sender, recipient, state, moves, draw_by, revision } = match;
   if (id !== sender && id !== recipient) throw Error();
@@ -29,13 +48,16 @@ export function changeMatch(match, id, action, move) {
     typeof move !== "string"
   )
     throw Error();
-  const g = new Chess();
-  for (const m of moves) g.move(m);
-  const played = g.move(move);
-  if (played.lan !== move) throw Error();
+  const g = takePosition(match.id, moves);
+  playUci(g, move);
+  const line = [...moves, move];
+  if (match.id && line.length <= 512) {
+    if (positions.size >= 32) positions.delete(positions.keys().next().value);
+    positions.set(match.id, { line: line.slice(), game: g });
+  }
   return {
     ...next,
-    moves: [...moves, move],
+    moves: line,
     draw_by: null,
     state: g.isCheckmate()
       ? (white ? "White" : "Black") + " wins by checkmate"

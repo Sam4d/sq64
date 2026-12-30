@@ -57,21 +57,23 @@ export function human(game, elo, rating, observed) {
       elo,
       rating,
       observed,
-      fen: game.fen(),
+      fen: typeof game === "string" ? game : game.fen(),
     });
   });
 }
+// Stockfish resolves its WASM URL from the classic worker location hash.
+const workerURL = "/stockfish-worker.js#/stockfish-19-lite-single.wasm";
 // One reusable engine per role. A cancelled search is discarded with its worker.
 export class Engine {
   warm() {
     if (this.worker) return;
-    const worker = (this.worker = new Worker("/stockfish-19-lite-single.js"));
+    const worker = (this.worker = new Worker(workerURL));
     // Loading the script early lets the worker compile WASM while settings are open.
     worker.onerror = () => this.dispose();
   }
   search(fen, depth, level, lines, ms, callback, native) {
     if (this.running) this.dispose();
-    let worker = (this.worker ??= new Worker("/stockfish-19-lite-single.js"));
+    let worker = (this.worker ??= new Worker(workerURL));
     this.running = true;
     let analysis = [];
     const finish = (move) => {
@@ -101,15 +103,10 @@ export class Engine {
         worker.postMessage("setoption name Hash value 16");
         go();
       }
-      let m = data.match(/multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)/);
-      if (m)
-        analysis[m[1] - 1] = {
-          depth: Number(data.match(/depth (\d+)/)?.[1]),
-          cp: m[2] === "mate" ? Math.sign(+m[3]) * 10000 : +m[3],
-          score: m[2] === "mate" ? "M" + m[3] : (+m[3] / 100).toFixed(2),
-          moves: m[4].trim().split(" "),
-        };
-      if (data.startsWith("bestmove")) finish(data.split(" ")[1]);
+      if (data?.analysis) {
+        analysis = data.analysis;
+        finish(data.move);
+      }
     };
     worker.onerror = fail;
     if (this.ready) go();

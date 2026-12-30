@@ -3,13 +3,36 @@ import { cue } from "./sound";
 import React, { useState, useRef, useMemo } from "react";
 import { PencilLine, Eraser, Check } from "lucide-react";
 import { Chess } from "chess.js";
+import {
+  whiteSquares,
+  blackSquares,
+  ordinal,
+  transforms,
+  layout,
+} from "./board-layout.js";
 const letters = "abcdefgh";
-const whiteSquares = Array.from(
-  { length: 64 },
-  (_, i) => letters[i % 8] + (8 - (i >> 3)),
-);
-const blackSquares = [...whiteSquares].reverse();
-const ordinal = Object.fromEntries(whiteSquares.map((s, i) => [s, i]));
+const Piece = React.memo(function Piece({
+  square,
+  index,
+  code,
+  front,
+  setName,
+}) {
+  return (
+    <img
+      alt=""
+      draggable="false"
+      data-square={square}
+      className="piece"
+      style={{
+        transform: transforms[index],
+        "--wave": Math.abs((index % 8) - 3.5) * 24 + "ms",
+        zIndex: front ? 4 : 2,
+      }}
+      src={pieceUrl(setName, code[0], code[1])}
+    />
+  );
+});
 
 export const pieceName = {
   r: "rook",
@@ -185,48 +208,15 @@ const Surface = React.memo(function Surface({
     select(null);
     promote(null);
   }, [game, enabled, drawing, waiting]);
-  const rootFen = moves?.[0]?.before || (!moves?.length ? game.fen() : null);
-  const initialKeys = useMemo(() => {
-    if (moves == null) return null;
-    const base = moves.length ? new Chess(rootFen) : game;
-    return Object.fromEntries(
-      base
-        .board()
-        .flat()
-        .filter(Boolean)
-        .map((p) => [p.square, p.square + p.color + p.type]),
-    );
-  }, [rootFen, moves == null]);
-  const { last, keys, pieces } = useMemo(() => {
-    const history = moves ?? game.history({ verbose: true }),
-      last = history.at(-1);
-    const keys = { ...initialKeys };
-    if (!initialKeys)
-      for (let p of new Chess(history[0]?.before || game.fen())
-        .board()
-        .flat()
-        .filter(Boolean))
-        keys[p.square] = p.square + p.color + p.type;
-    for (let m of history) {
-      keys[m.to] = keys[m.from];
-      delete keys[m.from];
-      if (m.isKingsideCastle()) keys["f" + m.to[1]] = keys["h" + m.to[1]];
-      if (m.isQueensideCastle()) keys["d" + m.to[1]] = keys["a" + m.to[1]];
-    }
-    return {
-      last,
-      keys,
-      pieces: game
-        .board()
-        .flat()
-        .filter(Boolean)
-        .sort(
-          (a, b) =>
-            ordinal[keys[a.square].slice(0, 2)] -
-            ordinal[keys[b.square].slice(0, 2)],
-        ),
-    };
-  }, [game, moves]);
+  const previousLayout = useRef(null);
+  const position = useMemo(
+    () => layout(game, moves, previousLayout.current),
+    [game, moves],
+  );
+  const { last, ids, slots } = position;
+  React.useLayoutEffect(() => {
+    previousLayout.current = position;
+  }, [position]);
   // Populate destinations after paint, retaining the direct lookup for
   // inputs that arrive first. Each immutable board has its own cache.
   const destinations = useMemo(() => new Map(), [game]);
@@ -391,19 +381,17 @@ const Surface = React.memo(function Surface({
       window.removeEventListener("scroll", refresh, true);
     };
   }, [flip]);
-  const previousSquares = useRef([]);
+  const previousClasses = useRef([]);
+  const previousLabels = useRef([]);
   const labels = useMemo(
     () =>
       squares.map((s) => {
-        const p = game.get(s);
-        return p
-          ? s +
-              " " +
-              (p.color === "w" ? "white " : "black ") +
-              pieceName[p.type]
+        const code = slots[ids[ordinal[s]]];
+        return code
+          ? s + (code[0] === "w" ? " white " : " black ") + pieceName[code[1]]
           : s;
       }),
-    [squares, game],
+    [squares, ids, slots],
   );
   React.useLayoutEffect(() => {
     const nodes = boardRef.current.children;
@@ -428,12 +416,14 @@ const Surface = React.memo(function Surface({
           ? "check"
           : "") +
         (target ? (occupied ? " captureTarget" : " legalTarget") : "");
-      const old = previousSquares.current[i];
-      if (old?.square !== s || old.label !== label)
+      if (previousLabels.current[i] !== label) {
         nodes[i].setAttribute("aria-label", label);
-      if (old?.square !== s || old.classes !== classes)
+        previousLabels.current[i] = label;
+      }
+      if (previousClasses.current[i] !== classes) {
         nodes[i].className = classes;
-      previousSquares.current[i] = { square: s, label, classes };
+        previousClasses.current[i] = classes;
+      }
     }
   }, [
     squares,
@@ -449,30 +439,26 @@ const Surface = React.memo(function Surface({
     selected,
     checked,
   ]);
-  const images = useMemo(
-    () =>
-      pieces.map((p) => {
-        const s = p.square,
-          i = flip ? 63 - ordinal[s] : ordinal[s];
-        return (
-          <img
-            key={keys[s]}
-            alt=""
-            draggable="false"
-            data-square={s}
-            className="piece"
-            style={{
-              transform:
-                "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
-              "--wave": Math.abs((i % 8) - 3.5) * 24 + "ms",
-              zIndex: s === last?.to ? 4 : 2,
-            }}
-            src={pieceUrl(setName, p.color, p.type)}
-          />
-        );
-      }),
-    [pieces, keys, flip, last, setName],
-  );
+  const images = useMemo(() => {
+    const result = new Array(64);
+    for (let i = 0; i < 64; i++) {
+      const id = ids[i],
+        code = slots[id];
+      if (!code) continue;
+      const square = whiteSquares[i];
+      result[id] = (
+        <Piece
+          key={id}
+          square={square}
+          index={flip ? 63 - i : i}
+          code={code}
+          front={square === last?.to}
+          setName={setName}
+        />
+      );
+    }
+    return result;
+  }, [slots, ids, flip, last, setName]);
   return (
     <div
       ref={boardRef}

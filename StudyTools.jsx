@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Chess } from "chess.js";
 import { Engine } from "./engine";
@@ -26,7 +27,7 @@ export function useStudy(fen, active, depth, lines) {
             score,
             depth,
             path,
-            san: path.map((m) => board.move(m).san),
+            san: path.map((m) => playUci(board, m).san),
           };
         });
         const value = { key, candidates };

@@ -1,3 +1,6 @@
+import { Navigation, nav } from "./Navigation";
+import { MoveStrip } from "./MoveStrip";
+import { playUci } from "./coordinates.js";
 import { connectFriends, watchFriends } from "./friends";
 import { startProgress, syncProgress, defaults } from "./progress";
 import { PieceSet } from "./pieces";
@@ -14,20 +17,10 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { Chess } from "chess.js";
 import {
-  Menu,
-  UsersRound,
   ChartNoAxesCombined,
   Eye,
   EyeOff,
-  Moon,
-  Sun,
-  History,
-  Puzzle,
-  GraduationCap,
   BookOpen,
-  Settings,
-  Volume2,
-  VolumeX,
   FlipVertical2,
   Play,
   Infinity as Unlimited,
@@ -37,7 +30,6 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
-  UserRound,
   Smile,
   ChessKnight,
   Flag,
@@ -124,20 +116,14 @@ function saved(name, value) {
   }, [name]);
   return [v, set];
 }
-const nav = {
-  Play: ChessKnight,
-  Puzzles: Puzzle,
-  Coach: GraduationCap,
-  Courses: BookOpen,
-};
 const initial = new Chess().fen();
 function line(fen, moves) {
   let g = new Chess(fen);
-  return moves.map((x) => g.move(x).san).join(" ");
+  return moves.map((x) => playUci(g, x).san).join(" ");
 }
 function explanation(g, m) {
   let c = new Chess(g.fen()),
-    a = c.move(m);
+    a = playUci(c, m);
   let why = a.san.endsWith("#")
     ? "That’s checkmate."
     : a.isKingsideCastle() || a.isQueensideCastle()
@@ -421,7 +407,15 @@ function Trainer({ setName, choosePieces }) {
     return false;
   }, [visible, game, base]);
   const history = useMemo(() => visible.map((m) => m.san), [visible]);
-  const grades = useGrades(all, book, active);
+  // Let the opponent use the first calculation window. A delayed grade
+  // is rescheduled with the new history as soon as the bot replies.
+  const gradeDelay =
+    game.turn() !== side && !end && !all.at(-1)?.san.endsWith("#")
+      ? botPace === "Natural"
+        ? 260
+        : 400
+      : 40;
+  const grades = useGrades(all, book, active, 11, undefined, gradeDelay);
   const lastMine = all.findLastIndex((m, i) => m.color === side && i < cursor);
   const feedback = grades[lastMine];
   const turn = game.turn(),
@@ -819,7 +813,7 @@ function Trainer({ setName, choosePieces }) {
       stamp.current = now;
     }
     clear();
-    const a = candidate ?? new Chess(game.fen()).move(m);
+    const a = candidate ?? playUci(new Chess(game.fen()), m);
     // Preserve the verbose move for timeline() instead of making it twice.
     previous.current = [...visible, a];
     // A live checkmate is announced once by the result effect.
@@ -835,7 +829,7 @@ function Trainer({ setName, choosePieces }) {
     if (!enabled) return;
     if (active && caution && !approved) {
       const g = new Chess(game.fen());
-      g.move(m);
+      playUci(g, m);
       if (!g.isGameOver()) {
         setChecking(true);
         say("Checking for blunders…");
@@ -863,7 +857,7 @@ function Trainer({ setName, choosePieces }) {
     }
     if (setup) begin();
     if (task && !task.drill) {
-      const a = candidate ?? new Chess(game.fen()).move(m);
+      const a = candidate ?? playUci(new Chess(game.fen()), m);
       if (
         !approved &&
         a.lan !== task.line[cursor] &&
@@ -872,7 +866,7 @@ function Trainer({ setName, choosePieces }) {
         const after = new Chess(a.after);
         function feedback(reply) {
           if (!puzzle) return explainAlternative(a, task, cursor);
-          const response = reply ? new Chess(a.after).move(reply) : null;
+          const response = reply ? playUci(new Chess(a.after), reply) : null;
           const comment =
             oops[(attempts + cursor + (task.level ?? 0)) % oops.length];
           const detail = response
@@ -1183,30 +1177,27 @@ function Trainer({ setName, choosePieces }) {
     lines,
   );
   const stripAbove = phone && quiet;
+  const actions = useRef(null);
+  React.useLayoutEffect(() => {
+    actions.current = {
+      navigate,
+      historyList,
+      jump(index) {
+        clear();
+        navigateMoves(index);
+      },
+    };
+  });
   const moveStrip =
     setup || training ? null : (
-      <div className="moves" ref={log}>
-        {all.map(({ san: s }, i) => (
-          <button
-            disabled={active && !!time && !outcome}
-            key={i}
-            className={cursor === i + 1 ? "picked" : ""}
-            onClick={() => {
-              clear();
-              navigateMoves(i + 1);
-            }}
-          >
-            {(all[i].color === "w" || i === 0) && (
-              <small>
-                {all[i].before.split(" ")[5]}
-                {all[i].color === "w" ? "." : "…"}
-              </small>
-            )}
-            {s}
-            {coached && <Badge label={grades[i]?.label} />}
-          </button>
-        ))}
-      </div>
+      <MoveStrip
+        actions={actions}
+        log={log}
+        all={all}
+        cursor={cursor}
+        grades={coached ? grades : null}
+        locked={active && !!time && !outcome}
+      />
     );
   const historyPanel =
     setup || training ? null : (
@@ -1499,127 +1490,26 @@ function Trainer({ setName, choosePieces }) {
         if (sound) unlock();
       }}
     >
-      <div className="mobileBar" inert={!!modal || menu}>
-        <Icon title="Navigation" onClick={() => expand(true)}>
-          <Menu />
-        </Icon>
-        <button
-          className="logo"
-          aria-label="Rooked home"
-          onClick={() => navigate("Play")}
-        >
-          <img src="/mark.svg" />
-          {report
-            ? "Game review"
-            : puzzle
-              ? "Puzzles"
-              : tab === "Play"
-                ? "rooked"
-                : tab}
-        </button>
-        {phone && setup && !coached && !report && !lab && (
-          <button
-            className="icon mobileFriends friendsJump"
-            data-pending={invited}
-            aria-label="Friends"
-            title="Friends"
-            onClick={() => show("Friends")}
-          >
-            <UsersRound />
-          </button>
-        )}
-        <Icon title="Settings" onClick={() => show("Settings")}>
-          <Settings />
-        </Icon>
-      </div>
-      <div className="phoneNav" hidden={inGame} inert={!!modal || menu}>
-        {Object.entries(nav).map(([name, I]) => (
-          <button
-            key={name}
-            aria-current={name === tab ? "page" : undefined}
-            onClick={() => navigate(name)}
-          >
-            <I />
-            {name}
-          </button>
-        ))}
-        <button onClick={historyList}>
-          <History />
-          Games
-        </button>
-      </div>
-      {menu && (
-        <button
-          className="shade"
-          aria-label="Close navigation"
-          onClick={() => expand(false)}
-        />
-      )}
-      <header
-        inert={!!modal}
-        onClick={(e) => {
-          if (e.target.closest("button")) expand(false);
+      <Navigation
+        actions={actions}
+        modal={!!modal}
+        report={!!report}
+        showFriends={phone && setup && !coached && !report && !lab}
+        {...{
+          tab,
+          inGame,
+          puzzle,
+          menu,
+          expand,
+          show,
+          night,
+          dark,
+          sound,
+          mute,
+          playerInitial,
+          invited,
         }}
-      >
-        <div className="bar">
-          <button className="logo" onClick={() => navigate("Play")}>
-            <img src="/mark.svg" alt="" />
-            rooked
-          </button>
-          <nav>
-            {Object.entries(nav).map(([name, I]) => (
-              <button
-                key={name}
-                aria-label={name}
-                title={name}
-                aria-current={tab === name ? "page" : undefined}
-                className={tab === name ? "current" : ""}
-                onClick={() => navigate(name)}
-              >
-                <I />
-                <span>{name}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="tools">
-            <Icon title="Saved games" onClick={historyList}>
-              <History />
-            </Icon>
-            <Icon
-              title={night ? "Light mode" : "Dark mode"}
-              onClick={() => dark(!night)}
-            >
-              {night ? <Sun /> : <Moon />}
-            </Icon>
-            <Icon
-              title={sound ? "Mute" : "Unmute"}
-              onClick={() => {
-                if (!sound) unlock();
-                mute(!sound);
-              }}
-            >
-              {sound ? <Volume2 /> : <VolumeX />}
-            </Icon>
-            <Icon title="Settings" onClick={() => show("Settings")}>
-              <Settings />
-            </Icon>
-            <button
-              className="profile"
-              aria-label="Profile"
-              title={
-                playerInitial ? "Your progress" : "Sign in to save progress"
-              }
-              onClick={() => show("Your progress")}
-            >
-              {playerInitial ? (
-                <span className="playerInitial">{playerInitial}</span>
-              ) : (
-                <UserRound />
-              )}
-            </button>
-          </div>
-        </div>
-      </header>
+      />
       {storageError && (
         <p role="alert">Game storage unavailable in this browser.</p>
       )}

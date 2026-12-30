@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import { watchFriends } from "./friends";
 import { timeline } from "./analysis";
 import { matchArchive } from "./online.js";
@@ -94,7 +95,7 @@ function Match({ profile, initial, leave, opponent }) {
     if (op === "move") {
       preview({
         revision: room.revision,
-        move: candidate ?? new Chess(game.fen()).move(move),
+        move: candidate ?? playUci(new Chess(game.fen()), move),
       });
     }
     busy(true);

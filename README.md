@@ -69,3 +69,13 @@ Run `URL=http://localhost:4173 node planning-test.js` and `URL=http://localhost:
 - The first visit caches the app shell. Use the offline download in Settings for all puzzle packs, portraits and both engines. Allow roughly 38 MB of storage. Installation uses the browser’s Install or Add to Home Screen command. Public game imports require connectivity.
 
 Run learning-test.js, mistakes-test.js, premove-test.js and game-tools-test.js with Node and URL set to the production preview. The username test also needs internet access. It runs the function locally for localhost previews.
+
+## Measuring responsiveness
+
+React handles menus, clocks and game state. During a drag the board moves the image directly with a CSS transform. A 64-byte square map tracks piece identity across moves, including castling and promotion. The default PNGs preload with the page.
+
+Stockfish runs C++ compiled to WebAssembly in a dedicated worker. The worker sends the final variations and best move together. Maia runs in a separate ONNX Runtime Web worker. The Node match handler validates coordinates with chess.js and can reuse up to 32 positions per instance when the full stored history matches. The database still checks the revision on each write.
+
+- Run `npm test` and `npm run test:interaction` for rules, move identity and input checks.
+- Run `node position-benchmark.js` to compare CPU times for a fixed game. Warm results require two consecutive moves on the same server instance. These timings exclude network and database work.
+- Build with `npm run build`, start `npx vite preview` and set `URL` to the preview origin. Run `node worker-test.js` to compare the original and batched Stockfish output, `STRICT=1 node drag-test.js` to measure event handling in Chromium and `node bot-pace-test.js` to measure replies. Set `CHROME` to a local Chromium executable if needed. The touch test uses 4× CPU throttling. Event timings exclude screen presentation.

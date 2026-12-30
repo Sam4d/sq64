@@ -9,6 +9,18 @@
           (JSON.parse(localStorage.getItem("night")) ?? false)
             ? "dark"
             : "light";
+        // Begin decoding the selected artwork while the application loads.
+        const set = JSON.parse(localStorage.getItem("pieceSet")) || "icy_sea";
+        if (set === "icy_sea") {
+          for (const side of ["w", "b"])
+            for (const piece of "pnbrqk") {
+              const link = document.createElement("link");
+              link.rel = "preload";
+              link.as = "image";
+              link.href = "/icy_sea/" + side + piece + ".png";
+              document.head.append(link);
+            }
+        }
       } catch {}
     </script>
     <link rel="canonical" href="https://rooked.vercel.app/" />

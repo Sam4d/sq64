@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.js",
+    "test": "node test.js && node position-test.js",
     "test:interaction": "rolldown interaction-test.jsx --platform node --external react --external react-dom/server --external lucide-react --external chess.js -f esm -o node_modules/.cache/rooked-interaction.mjs && node node_modules/.cache/rooked-interaction.mjs",
     "build": "vite build && node offline.js",
     "dev": "vite",

@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import { Badge, Overview } from "./PostGame";
 import { soundMove } from "./sound";
 import React, { useMemo, useState } from "react";
@@ -93,8 +94,8 @@ export default function Review({ phone, data, book, coords, close, inert }) {
     retry = mode === "retry";
   const game = useMemo(() => {
     const g = new Chess(m.before);
-    if (preview) r.pv.slice(0, step).forEach((a) => g.move(a));
-    else if (!retry) g.move(m.lan);
+    if (preview) r.pv.slice(0, step).forEach((a) => playUci(g, a));
+    else if (!retry) playUci(g, m.lan);
     return g;
   }, [m, preview, step, r, retry]);
   React.useEffect(() => {
@@ -127,7 +128,7 @@ export default function Review({ phone, data, book, coords, close, inert }) {
       );
     }
     for (let i = 0; i < history.length; i++) {
-      board.move(history[i].lan);
+      playUci(board, history[i].lan);
       if (rows[i]?.label)
         board.setComment(rows[i].label + " · " + rows[i].note);
     }
@@ -168,7 +169,7 @@ export default function Review({ phone, data, book, coords, close, inert }) {
   });
   function attempt(move) {
     const g = new Chess(m.before),
-      a = g.move(move);
+      a = playUci(g, move);
     check.current.dispose();
     if (move === r.best || a.san.endsWith("#")) {
       say("Found it! " + a.san + " is correct.");

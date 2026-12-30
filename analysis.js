@@ -1,3 +1,4 @@
+import { playUci } from "./coordinates.js";
 import { estimate } from "./strength.js";
 import { Chess } from "chess.js";
 import { Engine } from "./engine.js";
@@ -31,11 +32,20 @@ export function grade(m, before, after, opening, i) {
   const phase =
     material <= 20 ? "Endgame" : i < 20 || opening ? "Opening" : "Middlegame";
   const sacrifice =
+    top &&
+    !opening &&
+    !before.forced &&
+    after.cp <= 0 &&
+    before.cp < 500 &&
     values[m.piece] >= 3 &&
     values[m.piece] > (values[m.captured] || 0) + 1 &&
     g
-      .moves({ verbose: true })
-      .some((a) => a.to === m.to && values[a.piece] < values[m.piece]);
+      .attackers(m.to, g.turn())
+      .some(
+        (square) =>
+          values[g.get(square).type] < values[m.piece] &&
+          g.moves({ square, verbose: true }).some((a) => a.to === m.to),
+      );
   const missed = before.cp > 180 && -after.cp < 55 && loss > 0.12;
   const label = m.san.endsWith("#")
     ? "Best"
@@ -43,7 +53,7 @@ export function grade(m, before, after, opening, i) {
       ? "Book"
       : before.forced
         ? "Forced"
-        : top && sacrifice && after.cp <= 0 && before.cp < 500
+        : sacrifice
           ? "Brilliant"
           : top && before.gap > 140 && Math.abs(before.cp) < 500
             ? "Great"
@@ -62,8 +72,8 @@ export function grade(m, before, after, opening, i) {
                         : "Excellent";
   const accuracy = Math.round(100 * Math.exp(-3.6 * loss));
   const board = new Chess(m.before);
-  const bestSan = board.move(best).san;
-  const response = after.pv[0] && new Chess(m.after).move(after.pv[0]);
+  const bestSan = playUci(board, best).san;
+  const response = after.pv[0] && playUci(g, after.pv[0]);
   const reply = response?.san;
   let note =
     label === "Book"
@@ -101,6 +111,7 @@ export function grade(m, before, after, opening, i) {
             : " is the strongest reply I found.");
   }
   return {
+    puzzleFen: loss > 0.075 && !top ? m.before : undefined,
     baseline: before.cp,
     reply: response?.lan,
     lan: m.lan,
@@ -127,10 +138,17 @@ export function timeline(base, moves, prev = []) {
     i++;
   if (i === moves.length) return prev.length === i ? prev : prev.slice(0, i);
   const g = new Chess(prev[i - 1]?.after || base);
-  return [...prev.slice(0, i), ...moves.slice(i).map((m) => g.move(m))];
+  return [...prev.slice(0, i), ...moves.slice(i).map((m) => playUci(g, m))];
 }
 // Reuse adjacent evaluations, including when an opponent replies during grading.
-export function useGrades(history, book, enabled, depth = 11, saved) {
+export function useGrades(
+  history,
+  book,
+  enabled,
+  depth = 11,
+  saved,
+  delay = 40,
+) {
   if (saved?.some((r) => r.baseline == null)) saved = undefined;
   const [rows, setRows] = useState(saved || []);
   const cache = useRef(new Map());
@@ -156,7 +174,7 @@ export function useGrades(history, book, enabled, depth = 11, saved) {
       const id = depth + fen;
       if (cache.current.has(id)) return cache.current.get(id);
       const game = new Chess(fen);
-      const count = game.moves().length;
+
       let data;
       if (game.isGameOver())
         data = { cp: game.isCheckmate() ? -10000 : 0, pv: [] };
@@ -174,7 +192,7 @@ export function useGrades(history, book, enabled, depth = 11, saved) {
                 cp: lines[0].cp,
                 pv: lines[0].moves.slice(0, 6),
                 gap: lines[0].cp - (lines[1]?.cp ?? lines[0].cp),
-                forced: count === 1,
+                forced: !lines[1] && game.moves().length === 1,
               });
             },
           ),
@@ -227,12 +245,12 @@ export function useGrades(history, book, enabled, depth = 11, saved) {
       if (!stale) setRows(out);
     }
     // Keep the initial evaluation out of the pointer-up task.
-    const timer = setTimeout(run, 40);
+    const timer = setTimeout(run, delay);
     return () => {
       clearTimeout(timer);
       stale = true;
     };
-  }, [history, book, enabled, depth]);
+  }, [history, book, enabled, depth, delay]);
   return rows;
 }
 export function stats(rows) {

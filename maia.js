@@ -49,18 +49,19 @@ self.onmessage = async ({ data: { id, elo, rating, fen, warm, observed } }) => {
     const legal = game.moves({ verbose: true });
     const moves = legal.map((m) => m.lan);
     const turn = game.turn();
-    const board = game.board().flat();
+
     const style = observed ? null : preferences(game, elo, legal);
     const index = (s) =>
       s.charCodeAt(0) - 97 + 8 * (turn === "w" ? s[1] - 1 : 8 - s[1]);
     const tokens = new Float32Array(768);
-    for (let p of board)
-      if (p)
-        tokens[
-          index(p.square) * 12 +
-            "pnbrqk".indexOf(p.type) +
-            (p.color === turn ? 0 : 6)
-        ] = 1;
+    for (const rank of game.board())
+      for (const p of rank)
+        if (p)
+          tokens[
+            index(p.square) * 12 +
+              "pnbrqk".indexOf(p.type) +
+              (p.color === turn ? 0 : 6)
+          ] = 1;
     const elos = observed ? bands : [elo],
       n = elos.length;
     const batch = n === 1 ? tokens : new Float32Array(n * 768);
@@ -76,20 +77,22 @@ self.onmessage = async ({ data: { id, elo, rating, fen, warm, observed } }) => {
         [n],
       ),
     });
-    const logit = (m, i) =>
-      logits_move.data.subarray(i * 4352)[
-        m.length === 5
-          ? 4096 +
-            32 * (index(m) % 8) +
-            4 * (index(m.slice(2)) % 8) +
-            "qrbn".indexOf(m[4])
-          : 64 * index(m) + index(m.slice(2))
-      ];
+    // Each Elo band has the same 4,352 policy slots. Gather only
+    // legal moves, with a separate file-to-file plane for promotions.
+    const slots = legal.map(({ from, to, promotion }) =>
+      promotion
+        ? 4096 +
+          32 * (index(from) % 8) +
+          4 * (index(to) % 8) +
+          "qrbn".indexOf(promotion)
+        : 64 * index(from) + index(to),
+    );
+    const scores = logits_move.data;
     if (observed) {
       const idx = moves.indexOf(observed);
       const likelihood = elos.map((_, i) =>
         Math.log(
-          0.98 * policy(moves.map((m) => logit(m, i)))[idx] +
+          0.98 * policy(slots.map((slot) => scores[i * 4352 + slot]))[idx] +
             0.02 / moves.length,
         ),
       );
@@ -97,7 +100,7 @@ self.onmessage = async ({ data: { id, elo, rating, fen, warm, observed } }) => {
       return;
     }
     const weights = policy(
-      moves.map((m) => logit(m, 0) + (style?.[m] || 0)),
+      slots.map((slot, i) => scores[slot] + (style[moves[i]] || 0)),
       temperature(elo),
     );
     let x = Math.random();
