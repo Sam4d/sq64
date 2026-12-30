@@ -1,4 +1,9 @@
-export const returning = new URLSearchParams(location.search).has("code");
+const params = new URLSearchParams(location.search);
+export const returning =
+  params.has("code") ||
+  params.has("error") ||
+  new URLSearchParams(location.hash.slice(1)).has("error");
+export const openProfile = returning || params.has("profile");
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const configured = !!(url && key);

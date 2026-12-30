@@ -20,6 +20,7 @@ const user = {
   id: "11111111-1111-1111-1111-111111111111",
   email: "test@example.invalid",
 };
+let missingTable = false;
 let row = {
     owner: user.id,
     revision: 1,
@@ -62,6 +63,19 @@ async function device(signed) {
   await p.route("https://sq64test.supabase.co/**", async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 200 });
+    if (req.url().includes("/auth/v1/token?grant_type=pkce")) {
+      assert.equal(req.postDataJSON().auth_code, "sample");
+      assert(req.postDataJSON().code_verifier);
+      return route.fulfill({
+        json: {
+          user,
+          access_token: "fixture",
+          refresh_token: "test",
+          expires_in: 3600,
+          token_type: "bearer",
+        },
+      });
+    }
     if (req.url().includes("/auth/v1/otp")) {
       assert.equal(req.postDataJSON().email, "test@example.invalid");
       return route.fulfill({ json: {} });
@@ -72,11 +86,20 @@ async function device(signed) {
       return route.fulfill({ status: 200, body: "Redirected" });
     assert(req.url().includes("/rest/v1/sq_progress"));
     assert.equal(req.headers().authorization, "Bearer fixture");
+    if (missingTable)
+      return route.fulfill({
+        status: 404,
+        json: { code: "PGRST205", message: "Table missing" },
+      });
+    if (req.method() === "POST") {
+      assert.equal(req.postDataJSON().owner, user.id);
+      row = req.postDataJSON();
+    }
     if (req.method() === "PATCH") {
       assert(req.url().includes("revision=eq." + row.revision));
       row = { ...row, ...req.postDataJSON() };
     }
-    await route.fulfill({ json: [row] });
+    await route.fulfill({ json: row ? [row] : [] });
   });
   await p.route("**/api/social", async (route) => {
     const { op, handle } = route.request().postDataJSON();
@@ -117,6 +140,12 @@ try {
   const params = new URL((await auth).url()).searchParams;
   assert.equal(params.get("provider"), "google");
   assert(params.has("code_challenge"));
+  await guest.waitForURL(/authorize/);
+  await guest.goto(url + "/?code=sample");
+  await guest.getByText("Progress synced").waitFor();
+  assert(!guest.url().includes("code="));
+  await guest.reload();
+  await guest.locator(".playerInitial").waitFor({ state: "attached" });
   await guest.close();
   const p = await device(true);
   await p.getByText("Progress synced").waitFor();
@@ -144,7 +173,7 @@ try {
     ).set.call(e, 1400);
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await p.getByText("Sync now").tap();
+  // Wait for automatic saving without opening another dialog.
   await p.waitForTimeout(1200);
   assert.equal(row.progress.rating, 1400);
   const second = await device(true);
@@ -156,8 +185,22 @@ try {
       .inputValue(),
     "1400",
   );
+  await p.close();
+  await second.close();
+  row = null;
+  missingTable = true;
+  const offline = await device(true);
+  await offline.getByText(/Cloud storage isn’t set up/).waitFor();
+  offline.once("dialog", (d) => d.accept());
+  await offline.getByText("Copy guest training to account").tap();
+  await offline.getByText(/Copied to this account/).waitFor();
+  missingTable = false;
+  await offline.getByText("Sync now").tap();
+  await offline.getByText("Progress synced").waitFor();
+  assert.equal(row.progress.rating, 777);
+  assert(row.progress.done.includes("Guest course"));
   console.log(
-    "Google PKCE redirect, scoped progress, two devices and friend invitations passed using fixture responses",
+    "Google PKCE callback, offline recovery, initial cloud save, scoped progress, two devices and friend invitations passed using fixture responses",
   );
 } finally {
   await b.close();

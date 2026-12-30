@@ -254,7 +254,7 @@ export default function Account() {
           {msg ||
             (returning
               ? "Sign-in was interrupted. Please try again."
-              : "Sync training across devices and invite friends. Guest progress stays separate.")}
+              : "Sign in to save training. You can copy your guest progress after signing in.")}
         </small>
       </div>
     );
@@ -273,7 +273,9 @@ export default function Account() {
   return (
     <div className="accountLobby">
       <div className="row">
-        <b>{profile ? "@" + profile.handle : identity.user.email}</b>
+        <b className="accountName">
+          {profile ? "@" + profile.handle : identity.user.email}
+        </b>
         <button
           onClick={async () => {
             if (
@@ -308,9 +310,14 @@ export default function Account() {
               )
             )
               return;
-            if (await copyGuest()) {
+            const copied = await copyGuest();
+            if (copied) {
               offerGuest(false);
-              say("Guest training copied.");
+              say(
+                copied === "synced"
+                  ? "Guest training copied."
+                  : "Copied to this account on this device. Cloud sync pending.",
+              );
             } else say("Unable to sync right now. Please try again.");
           }}
         >

@@ -11,7 +11,7 @@ export default async function social(req, res) {
   if (!url || !secret)
     return res
       .status(503)
-      .json({ error: "Accounts are not configured on this host." });
+      .json({ error: "Friends and game history aren’t connected yet." });
   const db = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -125,9 +125,11 @@ export default async function social(req, res) {
   } catch (e) {
     return res.status(400).json({
       error:
-        e.code === "23505"
-          ? "Name or request already exists."
-          : "Action unavailable. Check the name or refresh the lobby.",
+        e.code === "PGRST205"
+          ? "Friends and game history aren’t connected yet."
+          : e.code === "23505"
+            ? "Name or request already exists."
+            : "Action unavailable. Check the name or refresh the lobby.",
     });
   }
 }

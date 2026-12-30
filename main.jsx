@@ -1,7 +1,7 @@
 import { startProgress, syncProgress, defaults } from "./progress";
 import { PieceSet } from "./pieces";
 import Account from "./Account";
-import { authReady, returning } from "./identity";
+import { authReady, openProfile } from "./identity";
 import { Training } from "./Training";
 import { Storage, Share } from "./Extra";
 import React, {
@@ -185,7 +185,7 @@ function route() {
     ) || "Play"
   );
 }
-let resume;
+let resume, playerInitial;
 const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
   effect(() => {
@@ -214,9 +214,22 @@ function Trainer({ setName, choosePieces }) {
     return () => phoneScreen.removeEventListener("change", update);
   }, []);
   effect(() => {
-    const err = () => say("Cloud sync paused. Open Profile to retry.");
+    const err = () => say("Game saved locally. History sync paused.");
     window.addEventListener("sync-error", err);
-    if (returning) show("Your progress");
+    if (openProfile) {
+      show("Your progress");
+      const url = new URL(location.href);
+      for (const param of [
+        "code",
+        "error",
+        "error_code",
+        "error_description",
+        "profile",
+      ])
+        url.searchParams.delete(param);
+      if (new URLSearchParams(url.hash.slice(1)).has("error")) url.hash = "";
+      window.history.replaceState(null, "", url);
+    }
     return () => window.removeEventListener("sync-error", err);
   }, []);
   const [lab, launch] = state(null),
@@ -1546,9 +1559,16 @@ function Trainer({ setName, choosePieces }) {
             <button
               className="profile"
               aria-label="Profile"
+              title={
+                playerInitial ? "Your progress" : "Sign in to save progress"
+              }
               onClick={() => show("Your progress")}
             >
-              <UserRound />
+              {playerInitial ? (
+                <span className="playerInitial">{playerInitial}</span>
+              ) : (
+                <UserRound />
+              )}
             </button>
           </div>
         </div>
@@ -2003,6 +2023,7 @@ function Trainer({ setName, choosePieces }) {
   );
 }
 authReady.then((session) => {
+  playerInitial = session.user?.email?.charAt(0).toUpperCase();
   startProgress(session);
   resume = restore(route());
   createRoot(document.getElementById("root")).render(<App />);

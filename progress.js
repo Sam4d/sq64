@@ -124,11 +124,16 @@ export function guestAvailable() {
     g.seen.length ||
     g.repertoire.length ||
     g.missed.length ||
-    g.placement,
+    g.placement ||
+    g.rating !== defaults.rating ||
+    g.ratingLog.length ||
+    Object.keys(g.schedule).length ||
+    Object.keys(g.daily).length,
   );
 }
 export async function copyGuest() {
-  if (!owner || !(await syncProgress())) return false;
+  if (!owner) return false;
+  await syncProgress();
   const now = snapshot(),
     other = guest();
   const merged = mergeProgress(defaults, now, other);
@@ -139,7 +144,8 @@ export async function copyGuest() {
   }
   merged.placement = Math.max(now.placement, other.placement);
   apply(now, merged);
-  return syncProgress();
+  // Keep the imported copy even when the network is unavailable.
+  return (await syncProgress()) ? "synced" : "local";
 }
 async function exchange() {
   changeStatus("Syncing…");
@@ -179,8 +185,12 @@ export function syncProgress() {
   if (!owner) return Promise.resolve(false);
   if (!pending)
     pending = exchange()
-      .catch(() => {
-        changeStatus("Saved here · Sync paused");
+      .catch((error) => {
+        changeStatus(
+          error?.code === "PGRST205"
+            ? "Saved on this device · Cloud storage isn’t set up yet"
+            : "Saved here · Sync paused",
+        );
         return false;
       })
       .finally(() => {
@@ -190,6 +200,7 @@ export function syncProgress() {
 }
 export function changed(k) {
   if (!owner || !Object.hasOwn(defaults, k)) return;
+  changeStatus("Saved here · Sync pending");
   clearTimeout(timer);
   timer = setTimeout(syncProgress, 900);
 }
@@ -200,6 +211,7 @@ export function startProgress(session) {
   client = session.client;
   window.addEventListener("online", syncProgress);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) syncProgress();
+    if (!document.hidden || status === "Saved here · Sync pending")
+      syncProgress();
   });
 }
