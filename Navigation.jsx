@@ -1,3 +1,4 @@
+import { ClubIcon } from "./ClubIcon";
 import React from "react";
 import {
   Menu,
@@ -86,12 +87,12 @@ export const Navigation = React.memo(function Navigation({
             aria-current={name === tab ? "page" : undefined}
             onClick={() => actions.current.navigate(name)}
           >
-            <I />
+            <ClubIcon name={name} />
             {name}
           </button>
         ))}
         <button onClick={() => actions.current.historyList()}>
-          <History />
+          <ClubIcon name="Games" />
           Games
         </button>
       </div>
@@ -126,7 +127,7 @@ export const Navigation = React.memo(function Navigation({
                 className={tab === name ? "current" : ""}
                 onClick={() => actions.current.navigate(name)}
               >
-                <I />
+                <ClubIcon name={name} />
                 <span>{name}</span>
               </button>
             ))}

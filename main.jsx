@@ -44,7 +44,7 @@ import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords, explanation } from "./dialogue";
 import { unlock, soundMove, cue, enableSounds } from "./sound";
 import Board, { pieceName, PlanTools, usePlan } from "./Board";
-import { Opponent, catName, names } from "./Opponent";
+import { Opponent, catName } from "./Opponent";
 import Saher from "./Saher";
 import Review from "./Review";
 import { Badge, ResultCard } from "./PostGame";
@@ -99,6 +99,18 @@ import "./focus.css";
 import "./postgame.css";
 import "./interaction.css";
 import "./swiss.css";
+import "./club.css";
+import {
+  standard,
+  Assistance,
+  Roster,
+  OpeningPicker,
+  teachers,
+  chooseWords,
+  botLine,
+  useSpeech,
+  useDanger,
+} from "./Assistance";
 import { Material, materialAt } from "./Material";
 const phoneScreen = window.matchMedia(
   "(max-width:850px) and (orientation:portrait), (max-width:600px)",
@@ -256,7 +268,13 @@ function Trainer({ setName, choosePieces }) {
     [failed, fail] = state(false),
     [search, query] = state(""),
     [fen, input] = state("");
-  const [night, dark] = saved("night", false);
+  const [night, dark] = saved("night", true);
+  const [skin, setSkin] = saved("skin", "Club");
+  const [playHelp, setPlayHelp] = saved("playHelp", standard);
+  const [coachHelp, setCoachHelp] = saved("coachHelp", {
+    ...standard,
+    feedback: true,
+  });
   const [menu, expand] = state(false),
     [meter, toggleMeter] = saved("gameMeter", false);
   const [pendingTab, queueTab] = state("");
@@ -319,11 +337,18 @@ function Trainer({ setName, choosePieces }) {
   }, [wrong]);
 
   const coached = tab === "Coach" && !study;
+  const help = useMemo(
+    () => ({ ...standard, ...(coached ? coachHelp : playHelp) }),
+    [coached, coachHelp, playHelp],
+  );
   const play = tab === "Play" || coached,
     coach = tab === "Coach" && study,
     puzzle = tab === "Puzzles",
     training = puzzle || tab === "Courses";
 
+  const teacher =
+    play && Object.hasOwn(teachers, help.teacher) ? help.teacher : "Saher";
+  const tutor = teachers[teacher];
   const previous = useRef([]);
   const all = useMemo(
     () => timeline(base, moves, previous.current),
@@ -595,11 +620,17 @@ function Trainer({ setName, choosePieces }) {
       warmOpponent();
   }, [engine, play]);
   effect(() => {
+    document.documentElement.dataset.skin = skin;
     document.documentElement.dataset.mode = night ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]').content = night
-      ? "#101013"
-      : "#e4e4e4";
-  }, [night]);
+    document.querySelector('meta[name="theme-color"]').content =
+      skin === "Club"
+        ? night
+          ? "#302e2b"
+          : "#eeede9"
+        : night
+          ? "#101013"
+          : "#e4e4e4";
+  }, [night, skin]);
   const log = useRef();
   const explorer = useMemo(() => {
     const rows = [];
@@ -680,6 +711,7 @@ function Trainer({ setName, choosePieces }) {
     seek(next.length);
   }
   function reset(f = initial, c = "w", t = null) {
+    chooseOpening("");
     branch([]);
     clear();
     show("");
@@ -739,8 +771,10 @@ function Trainer({ setName, choosePieces }) {
           : "w"
         : color;
     id.current = Date.now();
-    const opening = new Chess();
-    if (pickedOpening)
+    const opening = new Chess(
+      pickedOpening.includes("/") ? pickedOpening : undefined,
+    );
+    if (pickedOpening && !pickedOpening.includes("/"))
       for (const san of pickedOpening.split(" ")) opening.move(san);
     reset(active ? base : opening.fen(), c);
     stamp.current = Date.now();
@@ -1069,7 +1103,31 @@ function Trainer({ setName, choosePieces }) {
   }, [pet]);
   const taps = useRef(0);
   const inGame = active && !outcome && !report;
-  const quiet = active && tab === "Play" && !outcome;
+  const withFeedback = active && help.feedback;
+  const quiet = active && tab === "Play" && !outcome && !withFeedback;
+  const guiding = active && enabled && !report && !past && !hint && !thinking;
+  const danger = useDanger(game, guiding && help.threats);
+  const currentGrade = grades[cursor - 1];
+  const candidate =
+    guiding && help.suggestions && currentGrade?.lan === visible.at(-1)?.lan
+      ? currentGrade?.reply
+      : null;
+  const openingTip = useStudy(
+    base,
+    guiding && help.suggestions && !cursor,
+    10,
+    1,
+  );
+  const guidedMove = candidate || openingTip?.candidates[0]?.path[0];
+  const chatMove = visible.at(-1);
+  const chat =
+    active &&
+    help.chat &&
+    !outcome &&
+    !past &&
+    chatMove?.color === opposite(side)
+      ? botLine(elo, chatMove, cursor)
+      : null;
   const [engineOn, switchEngine] = state(true);
   const quietIdle =
     quiet &&
@@ -1082,12 +1140,14 @@ function Trainer({ setName, choosePieces }) {
     !plan.drawing &&
     !pet;
   const gradeText =
-    coached &&
+    withFeedback &&
     active &&
     lastMine >= 0 &&
     feedback?.label &&
     feedback.lan === all[lastMine].lan
-      ? comment(feedback, all[lastMine], lastMine)
+      ? teacher === "Saher"
+        ? comment(feedback, all[lastMine], lastMine)
+        : chooseWords(teacher, feedback, all[lastMine])
       : "";
   const advice = quietIdle
     ? ""
@@ -1107,7 +1167,7 @@ function Trainer({ setName, choosePieces }) {
             ? "I’m checking the position with Stockfish…"
             : msg ||
               (active && resultName ? finalWords[resultName] : null) ||
-              (coached && active && lastMine >= 0
+              (withFeedback && lastMine >= 0
                 ? gradeText
                   ? gradeText
                   : feedback?.error
@@ -1125,11 +1185,21 @@ function Trainer({ setName, choosePieces }) {
                         : "Stockfish is off. Let’s see what you can find on your own."
                       : setup
                         ? coached
-                          ? "I’ll grade every move. Yes, even the ones you call “creative.”"
+                          ? help.feedback
+                            ? tutor.intro
+                            : "Try a game on your own. We can review it together afterward."
                           : "Your move. Try to keep both rooks this time."
                         : outcome
                           ? "Let’s review the turning points together."
                           : nudge(game, cursor)));
+  useSpeech(
+    help.voice &&
+      active &&
+      !report &&
+      !modal &&
+      !past &&
+      (hint ? msg : gradeText),
+  );
   const studyResult = useStudy(
     coach ? game.fen() : "",
     coach && engineOn && !over && !report,
@@ -1155,11 +1225,11 @@ function Trainer({ setName, choosePieces }) {
         log={log}
         all={all}
         cursor={cursor}
-        grades={coached ? grades : null}
+        grades={withFeedback ? grades : null}
         locked={active && !!time && !outcome}
       />
     );
-  const quickReview = phone && coached && active && !outcome;
+  const quickReview = phone && (coached || withFeedback) && active && !outcome;
   const reviewButton = moves.length > 0 && (!time || !active || outcome) && (
     <button
       className={quickReview ? "quickReview" : "secondary"}
@@ -1186,9 +1256,23 @@ function Trainer({ setName, choosePieces }) {
             <FlipVertical2 />
           </Icon>
         </div>
-        <div className="muted">
-          {opening?.join(" · ") || "Starting position"}
-        </div>
+        {chat ? (
+          <div className="botChat" role="status">
+            <Opponent elo={elo} />
+            <span>
+              <strong>{catName(elo)}</strong> {chat}
+            </span>
+          </div>
+        ) : (
+          <div className="muted">
+            {opening?.join(" · ") ||
+              (base !== initial
+                ? "Custom position"
+                : cursor
+                  ? "Out of book"
+                  : "Starting position")}
+          </div>
+        )}
         {!stripAbove && moveStrip}
         <div className="row controls">
           {(!active || !time || outcome) && (
@@ -1230,6 +1314,7 @@ function Trainer({ setName, choosePieces }) {
                 aria-label="Undo"
                 disabled={
                   !cursor ||
+                  (active && !help.undo) ||
                   !!(play && (time || (side === "b" && cursor === 1)))
                 }
                 onClick={() => {
@@ -1261,7 +1346,7 @@ function Trainer({ setName, choosePieces }) {
             Play Stockfish now
           </button>
         )}
-        {!waiting && !over && !end && active && !past && (
+        {help.hints && !waiting && !over && !end && active && !past && (
           <button
             className="primary"
             disabled={thinking || (active && !enabled)}
@@ -1313,6 +1398,14 @@ function Trainer({ setName, choosePieces }) {
         >
           <summary>{coach ? "Board tools" : "More actions"}</summary>
           <div>
+            {play && active && !outcome && (
+              <button
+                className="secondary"
+                onClick={() => show("Playing assistance")}
+              >
+                Playing assistance
+              </button>
+            )}
             {coach && <StudyExport {...{ base, game, moves }} />}
             {play && (
               <button
@@ -1361,7 +1454,7 @@ function Trainer({ setName, choosePieces }) {
                     studyMode(false);
                   }}
                 >
-                  Play with Saher
+                  Play with a coach
                 </button>
                 <button
                   className="secondary"
@@ -1371,6 +1464,17 @@ function Trainer({ setName, choosePieces }) {
                   }}
                 >
                   Import PGN or FEN
+                </button>
+                <button
+                  disabled={over}
+                  onClick={() => {
+                    const position = game.fen();
+                    reset(position, game.turn());
+                    chooseOpening(position);
+                    studyMode(false);
+                  }}
+                >
+                  Play from here
                 </button>
                 <button onClick={() => reset()}>Reset board</button>
               </>
@@ -1384,7 +1488,7 @@ function Trainer({ setName, choosePieces }) {
     ? aboveBoard && task && (!navigator.connection?.saveData || meter)
     : coach
       ? engineOn
-      : meter || (phone && coached && active);
+      : meter || (phone && coached && active && help.feedback);
   const evaluation = showEvaluation && (
     <Evaluation
       game={game}
@@ -1402,24 +1506,42 @@ function Trainer({ setName, choosePieces }) {
   );
   const portrait = (
     <div className="saher">
-      <Saher
-        speech={pet || advice}
-        onTap={() => petSaher(++taps.current)}
-        mood={
-          pet
-            ? "Pet"
-            : hint
-              ? "Hint"
-              : wrong
-                ? "Mistake"
-                : solved
-                  ? "Solved"
-                  : resultName ||
-                    (coached ? feedback?.label : failed ? "Mistake" : null)
-        }
-      />
+      {tutor.avatar ? (
+        <button
+          className="cat model"
+          aria-label={"Ask " + teacher + " for a tip"}
+          onClick={() => petSaher(++taps.current)}
+        >
+          <img
+            className="rendered"
+            alt={teacher}
+            src={"/cats/" + tutor.avatar + ".webp"}
+          />
+        </button>
+      ) : (
+        <Saher
+          speech={pet || advice}
+          onTap={() => petSaher(++taps.current)}
+          mood={
+            pet
+              ? "Pet"
+              : hint
+                ? "Hint"
+                : wrong
+                  ? "Mistake"
+                  : solved
+                    ? "Solved"
+                    : resultName ||
+                      (withFeedback
+                        ? feedback?.label
+                        : failed
+                          ? "Mistake"
+                          : null)
+          }
+        />
+      )}
       <div className="speechBubble">
-        <b>Saher</b>{" "}
+        <b>{teacher}</b>{" "}
         {gradeText && advice === gradeText && !pet && !plan.drawing ? (
           <span className="coachGrade" aria-live="polite">
             {all[lastMine].san} <Badge label={feedback.label} />
@@ -1428,7 +1550,7 @@ function Trainer({ setName, choosePieces }) {
         ) : (
           <small>
             {pet
-              ? "Saher says"
+              ? teacher + " says"
               : hint.length === 2
                 ? "Piece hint"
                 : hint
@@ -1440,7 +1562,7 @@ function Trainer({ setName, choosePieces }) {
           {plan.drawing
             ? "Tap a square to mark it red. Drag to draw an arrow. Repeat to erase."
             : pet
-              ? tipAt(pet)
+              ? (tutor.tips?.[(pet - 1) % tutor.tips.length] ?? tipAt(pet))
               : advice}
         </p>
       </div>
@@ -1449,7 +1571,11 @@ function Trainer({ setName, choosePieces }) {
   return (
     <div
       className={"app" + (inGame ? " inGame" : "") + (menu ? " expanded" : "")}
-      data-theme={resolveBoard(palette, night)}
+      data-theme={
+        skin === "Club" && palette === "Auto"
+          ? "Olive"
+          : resolveBoard(palette, night)
+      }
       data-motion={motion}
       onKeyDown={() => {
         if (sound) unlock();
@@ -1539,6 +1665,8 @@ function Trainer({ setName, choosePieces }) {
             {!coach && !(phone && puzzle) && player(flip ? "w" : "b")}
             <div className="frame plain">
               <Board
+                threats={danger}
+                suggestion={guidedMove}
                 badge={puzzle && solved ? <Badge label="Good" /> : null}
                 plan={plan}
                 key={tab + base + String(flip)}
@@ -1563,6 +1691,7 @@ function Trainer({ setName, choosePieces }) {
             <div className="panel">
               {setup ? (
                 <PlaySetup
+                  teacher={teacher}
                   {...{
                     invited,
                     coached,
@@ -1688,27 +1817,16 @@ function Trainer({ setName, choosePieces }) {
               </Icon>
             </div>
             {modal === "Opening" ? (
-              <>
-                <p>Choose a position to start your game.</p>
-                <select
-                  aria-label="Starting opening"
-                  value={pickedOpening}
-                  onChange={(e) => chooseOpening(e.target.value)}
-                >
-                  <option value="">Starting position</option>
-                  {Object.entries(book)
-                    .filter(([path]) => path.split(" ").length <= 8)
-                    .map(([path, [code, title]]) => (
-                      <option value={path} key={path}>
-                        {code} · {title}
-                      </option>
-                    ))}
-                </select>
-                <b>{pickedOpening}</b>
-                <button className="primary" onClick={() => show("")}>
-                  Done
-                </button>
-              </>
+              <OpeningPicker
+                book={book}
+                selected={pickedOpening}
+                apply={(line, position) => {
+                  setBase(position);
+                  chooseOpening(line);
+                  clear();
+                  show("");
+                }}
+              />
             ) : modal === "Blunder check" ? (
               <>
                 <p>Stockfish sees a stronger reply. Try another move?</p>
@@ -1730,29 +1848,23 @@ function Trainer({ setName, choosePieces }) {
                 </button>
               </>
             ) : modal === "Choose opponent" ? (
-              <div className="roster">
-                {names.map((name, i) => {
-                  const target = i * 50 + 200;
-                  return (
-                    <button
-                      key={name}
-                      className={target === elo ? "picked" : ""}
-                      ref={(el) => {
-                        if (el && target === elo)
-                          el.scrollIntoView({ block: "nearest" });
-                      }}
-                      onClick={() => {
-                        setElo(target);
-                        show("");
-                      }}
-                    >
-                      <Opponent elo={target} />
-                      <b>{name}</b>
-                      <small>{target} Elo</small>
-                    </button>
-                  );
-                })}
-              </div>
+              <Roster
+                elo={elo}
+                choose={(target) => {
+                  setElo(target);
+                  show("");
+                }}
+              />
+            ) : modal === "Playing assistance" ? (
+              <>
+                <Assistance
+                  value={help}
+                  update={coached ? setCoachHelp : setPlayHelp}
+                />
+                <button className="primary" onClick={() => show("")}>
+                  Done
+                </button>
+              </>
             ) : modal === "Leave game?" ? (
               <>
                 <p>
@@ -1823,6 +1935,25 @@ function Trainer({ setName, choosePieces }) {
               />
             ) : modal === "Settings" ? (
               <>
+                <label>
+                  Interface style
+                  <select
+                    aria-label="Interface style"
+                    value={skin}
+                    onChange={(e) => setSkin(e.target.value)}
+                  >
+                    <option>Club</option>
+                    <option>Swiss</option>
+                  </select>
+                </label>
+                {play && (
+                  <button
+                    className="secondary"
+                    onClick={() => show("Playing assistance")}
+                  >
+                    Playing assistance
+                  </button>
+                )}
                 <Appearance
                   {...{ night, dark, palette, setPalette, setName }}
                 />

@@ -23,8 +23,10 @@ const shot = async (name) => {
   assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
 };
 await p.goto(process.env.URL || "http://localhost:4174/");
-await icon("Navigation");
-await icon("Dark mode");
+if ((await p.locator("html").getAttribute("data-mode")) !== "dark") {
+  await icon("Navigation");
+  await icon("Dark mode");
+}
 await icon("Coach");
 await shot("dark");
 await click("Stockfish");

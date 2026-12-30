@@ -1,0 +1,444 @@
+:root[data-skin="Club"] {
+  --bg: #eeede9;
+  --surface: #fff;
+  --ink: #332f2b;
+  --muted: #68635e;
+  --raised: #f0efec;
+  --border: #d7d4cd;
+  --hover: #e2e0db;
+  --accent: #476e20;
+  --action: #83b648;
+  --selected: #dfedce;
+  --signal: #94c75a;
+  --rail-bg: #282724;
+  --rail-ink: #f4f3f1;
+}
+:root[data-skin="Club"][data-mode="dark"] {
+  --bg: #302e2b;
+  --surface: #262522;
+  --ink: #f6f5f3;
+  --muted: #c0bdb7;
+  --raised: #393834;
+  --border: #484742;
+  --hover: #45443f;
+  --accent: #afd77b;
+  --selected: #3a482c;
+  --rail-bg: #242320;
+}
+[data-skin="Club"] .app {
+  --type: "Archivo Variable", sans-serif;
+  --rule: var(--border);
+  --black: #1f1e1c;
+  --spot: var(--selected);
+  --spot-ink: var(--ink);
+  --shadow: 0 2px 5px #0002;
+}
+[data-skin="Club"]
+  .app
+  :is(
+    button,
+    input:not([type="range"]),
+    select,
+    .clock,
+    .moves,
+    .seg,
+    .choices,
+    .tabs,
+    .promotion,
+    .rival,
+    .avatar,
+    .lessonIcon,
+    .openingButton,
+    .plate,
+    .portraitTile,
+    .find,
+    .speechBubble,
+    .quickGrades > div,
+    .lineProgress
+  ) {
+  border-radius: 7px;
+}
+[data-skin="Club"] .app :is(header, .mobileBar, .phoneNav) {
+  border: 0;
+  box-shadow: 0 1px 4px #0002;
+}
+[data-skin="Club"] .app :is(nav, .phoneNav) button[aria-current] {
+  color: white;
+  background: #ffffff14;
+}
+[data-skin="Club"] .app .logo {
+  text-transform: capitalize;
+  letter-spacing: -0.04em;
+}
+[data-skin="Club"] .app .logo img {
+  filter: hue-rotate(161deg) saturate(0.67) brightness(1.3);
+  border-radius: 5px;
+}
+.app :is(nav, .phoneNav) .clubIcon {
+  flex: none;
+  width: 27px;
+  height: 27px;
+  filter: drop-shadow(0 2px 0 #0003);
+  stroke-width: 2;
+}
+.app .phoneNav .clubIcon {
+  width: 23px;
+  height: 23px;
+}
+[data-skin="Club"] .app nav button span {
+  border-radius: 5px;
+}
+[data-skin="Club"]
+  .app
+  :is(.panel, aside > .moves, aside > .saher, .back .panel.finish) {
+  border: 0;
+  background: var(--surface);
+  border-radius: 13px;
+  box-shadow: 0 2px 5px #0001;
+}
+[data-skin="Club"] .app .back .panel {
+  box-shadow: 0 12px 44px #0005;
+}
+[data-skin="Club"] .app .back {
+  background: #141310ac;
+}
+[data-skin="Club"]
+  .app
+  :is(h1, h2, .playerName, .matchName b, .moves button, .continuation button) {
+  letter-spacing: -0.022em;
+  text-transform: none;
+}
+[data-skin="Club"] .app .setup .panel > .row:first-child,
+[data-skin="Club"] .app .shelf > .row:first-child {
+  border-color: var(--border);
+}
+[data-skin="Club"]
+  .app
+  :is(.setup label, .badge, .engineNote, .puzzleLevel, .finishHeading small) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 650;
+  font-size: 13px;
+}
+[data-skin="Club"] .app .setup .panel :is(.seg, .choices) {
+  gap: 4px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  padding: 3px;
+  border: none;
+}
+[data-skin="Club"] .app .setup .panel :is(.seg, .choices) button {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+[data-skin="Club"] .app .setup .panel :is(.seg, .choices) button.picked {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 2px var(--action),
+    0 1px 2px #0003;
+}
+[data-skin="Club"] .app .setup .choices .choiceTick {
+  border-radius: 50%;
+  color: white;
+}
+[data-skin="Club"] .app .setup .opponentSetup label strong {
+  color: var(--accent);
+}
+[data-skin="Club"] .app input[type="range"]::-webkit-slider-thumb {
+  border: 0;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  box-shadow: 0 1px 3px #0004;
+}
+[data-skin="Club"] .app input[type="range"]::-moz-range-thumb {
+  border: 0;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+}
+[data-skin="Club"] .app .panel button.primary:not(.quiet .primary),
+[data-skin="Club"] .app .lab button.primary {
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #739f40;
+  text-shadow: 0 1px 2px #39561b77;
+  box-shadow:
+    inset 0 -4px #51752b,
+    0 2px 4px #10100826;
+  letter-spacing: -0.012em;
+  text-transform: none;
+  padding-bottom: 4px;
+}
+[data-skin="Club"] .app .panel button.primary:enabled:hover {
+  background: #80ae49;
+}
+[data-skin="Club"] .app .panel button.primary:enabled:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px #51752b;
+}
+[data-skin="Club"] .app .clock {
+  background: var(--raised);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  border: 0;
+}
+[data-skin="Club"] .app .clock.running {
+  background: #f7f6f5;
+  color: #292824;
+  box-shadow: 0 1px 2px #0003;
+}
+[data-skin="Club"] .app .moves button.picked {
+  color: var(--ink);
+  background: var(--hover);
+  box-shadow: inset 0 -2px var(--action);
+}
+[data-skin="Club"] .app .saher .speechBubble {
+  background: #fff;
+  color: #282723;
+  border: 0;
+  border-radius: 11px;
+  padding: 10px 13px;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+[data-skin="Club"] .app .saher .speechBubble :is(p, b, small, .coachGrade) {
+  color: #292824;
+  font-family: var(--type);
+  letter-spacing: 0;
+}
+[data-skin="Club"] .app .speechBubble p {
+  font-weight: 550;
+}
+[data-skin="Club"] .app .speechBubble small {
+  color: #68645e;
+}
+[data-skin="Club"] .app .saher .speechBubble:before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: -7px;
+  bottom: 18px;
+  width: 15px;
+  height: 15px;
+  transform: rotate(45deg);
+  background: white;
+}
+[data-skin="Club"] .app .board {
+  border-radius: 6px;
+  outline: none;
+  border: 0;
+  box-shadow: 0 2px 5px #0002;
+}
+[data-skin="Club"] .app .board .square {
+  border-radius: 0;
+}
+[data-skin="Club"]
+  .app
+  .board
+  .square:is(.chosen, .recent):not(.wrong, .marked, .check, .queued) {
+  box-shadow: inset 0 0 0 100px #ffeb3566;
+}
+[data-skin="Club"] .app .shelf p,
+[data-skin="Club"] .app .lessonText {
+  font-family: var(--type);
+}
+[data-skin="Club"] .app .player .badge {
+  border: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+@media (min-width: 851px) {
+  [data-skin="Club"] .app .setup .panel,
+  [data-skin="Club"] .app .study aside > .panel {
+    padding-inline: clamp(14px, 1.5vw, 24px);
+  }
+  [data-skin="Club"] .app aside > .saher {
+    padding: 14px;
+    gap: 13px;
+  }
+  [data-skin="Club"] .app .setup h1 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  [data-skin="Club"] .app main:not(.review) aside > .panel {
+    border-radius: 0;
+  }
+  [data-skin="Club"] .app .setup .panel {
+    padding-inline: 12px;
+  }
+  [data-skin="Club"] .app .board {
+    border-radius: 0;
+  }
+  [data-skin="Club"] .app main.playing .panel {
+    background: none;
+    box-shadow: none;
+  }
+  [data-skin="Club"] .app main section > .saher .speechBubble {
+    padding: 6px 10px;
+  }
+  [data-skin="Club"] .app .phoneNav {
+    padding-top: 3px;
+  }
+}
+.app .board .arrow.threat {
+  color: #e04338;
+  opacity: 0.87;
+}
+.app .board .arrow.suggestion {
+  color: #4bae35;
+  opacity: 0.98;
+}
+.app .assistance {
+  display: grid;
+  gap: 0;
+}
+.app .assistance label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  min-height: 54px;
+  padding: 9px 0;
+  justify-content: flex-start;
+}
+.assistance label small {
+  font-weight: 450;
+  line-height: 1.3;
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.assistance label > svg {
+  flex: none;
+  color: var(--accent);
+}
+.assistance input {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.styleModes,
+.botSearch,
+.botChat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.styleModes button,
+.botSearch input,
+.botSearch select {
+  min-width: 0;
+  flex: 1;
+  min-height: 42px;
+  font-size: 13px;
+  background: var(--raised);
+  padding: 6px;
+}
+.styleModes button[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.botSearch input {
+  font-size: 16px;
+}
+.app .botChat {
+  font-size: 13px;
+  line-height: 1.35;
+  grid-column: 1/-1;
+  text-align: left;
+}
+.app .botChat img {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.app .botChat strong {
+  color: var(--accent);
+}
+.app .roster button.picked {
+  background: var(--selected);
+}
+[data-skin="Club"] .app .setup .opponentSetup label {
+  font-size: 0;
+}
+[data-skin="Club"] .app .setup .opponentSetup label strong small {
+  font-size: 12px;
+}
+[data-skin="Club"] .app .bar .logo {
+  font-size: 15px;
+}
+@media (min-width: 1280px) and (min-height: 670px) {
+  :root[data-skin="Club"] {
+    --rail: 154px;
+  }
+  [data-skin="Club"] .app .bar {
+    padding-inline: 10px;
+  }
+  [data-skin="Club"] .app .bar .logo {
+    font-size: 22px;
+    flex-direction: row;
+    gap: 8px;
+  }
+  [data-skin="Club"] .app .bar .logo img {
+    width: 30px;
+  }
+  [data-skin="Club"] .app .bar nav {
+    gap: 5px;
+  }
+  [data-skin="Club"] .app .bar .tools {
+    width: 100%;
+  }
+  [data-skin="Club"] .app .bar :is(nav button, .tools button) {
+    flex-direction: row;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 0 7px;
+    width: 100%;
+    height: 45px;
+  }
+  [data-skin="Club"] .app .bar nav button span,
+  [data-skin="Club"] .app .bar .tools .icon:after,
+  [data-skin="Club"] .app .bar .tools .profile:after {
+    position: static;
+    visibility: visible;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font-size: 14px;
+    padding: 0;
+    letter-spacing: 0;
+  }
+  [data-skin="Club"] .app .bar .tools .profile:after {
+    content: "Profile";
+  }
+  [data-skin="Club"] .app .bar .tools svg {
+    margin-inline: 3px;
+  }
+}
+.assistance select {
+  min-width: 0;
+  flex: 1;
+  margin-left: 10px;
+  font-size: 13px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app main.playing .panel > .botChat {
+    grid-column: 1/-1;
+    grid-row: 3;
+    line-height: 1.2;
+    min-width: 0;
+  }
+  .app .botChat img {
+    width: 23px;
+    height: 23px;
+  }
+}

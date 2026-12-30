@@ -15,6 +15,7 @@ import {
 import { Opponent, catName } from "./Opponent";
 import { Icon, Select, Rating } from "./Settings";
 export function PlaySetup({
+  teacher,
   invited,
   book,
   pickedOpening,
@@ -42,7 +43,7 @@ export function PlaySetup({
   return (
     <>
       <div className="row">
-        <h1>{coached ? "Play with Saher" : "New game"}</h1>
+        <h1>{coached ? "Play with " + teacher : "New game"}</h1>
         {!coached && (
           <button
             className="friendsJump"
@@ -53,7 +54,10 @@ export function PlaySetup({
             Friends
           </button>
         )}
-        <Icon title="Game settings" onClick={() => show("Settings")}>
+        <Icon
+          title="Playing assistance"
+          onClick={() => show("Playing assistance")}
+        >
           <Settings2 />
         </Icon>
       </div>

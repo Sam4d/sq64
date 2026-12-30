@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <script>
       try {
+        document.documentElement.dataset.skin = JSON.parse(localStorage.getItem("skin")) || "Club";
         document.documentElement.dataset.mode =
-          (JSON.parse(localStorage.getItem("night")) ?? false)
+          (JSON.parse(localStorage.getItem("night")) ?? true)
             ? "dark"
             : "light";
         // Begin decoding the selected artwork while the application loads.

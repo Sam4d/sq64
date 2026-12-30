@@ -15,7 +15,17 @@ In Settings, **Bot reply speed** controls the pause before a reply. Natural targ
 
 ## Appearance
 
-Choose Light or Dark in Settings. The interface pairs Archivo with Courier Prime and IBM Plex Serif on a neutral palette with magenta accents. The board follows the interface by default. Select a preview to lock the board to that palette, or choose Match interface to restore automatic switching. Olive, Sage, Slate and Walnut remain available in the Board menu.
+Club uses a charcoal interface and an olive board by default. Choose **Settings → Interface style → Swiss** for the original typographic layout. The Light and Dark controls work with both styles. Select a board palette to override automatic switching.
+
+## Playing assistance
+
+Open **Settings → Playing assistance** in Play or Coach. Each mode saves its own preferences. Challenge disables hints and takebacks. Friendly enables both, subject to clock rules. Guided adds move feedback, red threat arrows and green Stockfish suggestions. Choose Saher, Meowzart or Professor Claw for live feedback. Bot chat and browser speech synthesis are optional. Audio depends on browser and device support.
+
+Red arrows show up to three captures the opposing side could make if you passed, or the source of a check. A capture can still be a bad trade. Select a piece or mark the board to hide automatic arrows. These aids apply only to games against bots.
+
+Use **Opening** to select a line or paste a playable FEN. In Analysis, **Board tools → Play from here** opens the current position in bot setup. To test the new controls against a preview, set URL and run `node club-test.js`.
+
+### Swiss board examples
 
 ![Brutalist Light and Brutalist Dark after 1. e4 c5 2. Nf3 d6 3. d4](docs/boards.png)
 

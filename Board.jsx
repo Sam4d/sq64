@@ -101,6 +101,8 @@ function Board({
   pre,
   premove,
   wrong,
+  threats,
+  suggestion,
   plan,
 }) {
   const callback = useRef(move);
@@ -125,6 +127,8 @@ function Board({
         pre,
         premove,
         wrong,
+        threats,
+        suggestion,
         plan,
       }}
       move={stable}
@@ -166,6 +170,8 @@ const Surface = React.memo(function Surface({
   pre,
   premove,
   wrong,
+  threats,
+  suggestion,
   plan,
 }) {
   const setName = React.useContext(PieceSet);
@@ -561,6 +567,27 @@ const Surface = React.memo(function Surface({
         .map((m) => (
           <HintArrow key={m} hint={m} game={game} squares={squares} manual />
         ))}
+      {!hint && !selected && !drawing && !marks.length && (
+        <>
+          {threats?.map((route) => (
+            <HintArrow
+              key={route}
+              squares={squares}
+              game={game}
+              hint={route}
+              guide="threat"
+            />
+          ))}
+          {suggestion && (
+            <HintArrow
+              squares={squares}
+              game={game}
+              hint={suggestion}
+              guide="suggestion"
+            />
+          )}
+        </>
+      )}
       {hint && (
         <HintArrow
           squares={squares}
@@ -601,7 +628,7 @@ const Surface = React.memo(function Surface({
 });
 export default Board;
 
-function HintArrow({ squares, hint, dragging, game, manual = false }) {
+function HintArrow({ squares, hint, dragging, game, manual = false, guide }) {
   const from = hint.slice(0, 2),
     a = squares.indexOf(from);
   const x = (a % 8) * 10 + 5,
@@ -650,13 +677,23 @@ function HintArrow({ squares, hint, dragging, game, manual = false }) {
     <svg
       viewBox="0 0 80 80"
       className={
-        (manual ? "arrow planRoute" : "arrow route") + (knight ? " knight" : "")
+        (guide
+          ? "arrow " + guide
+          : manual
+            ? "arrow planRoute"
+            : "arrow route") + (knight ? " knight" : "")
       }
       role="img"
-      aria-label={(manual ? "Plan " : "Suggested move ") + hint}
+      aria-label={
+        (guide === "threat"
+          ? "Threat "
+          : manual
+            ? "Plan "
+            : "Suggested move ") + hint
+      }
       opacity={dragging ? 0.7 : 1}
     >
-      {!manual && (
+      {!manual && !guide && (
         <circle
           cx={x}
           cy={y}
