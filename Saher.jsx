@@ -117,7 +117,7 @@ function Expression({ face }) {
   );
 }
 
-function Portrait({ face, speech }) {
+const Portrait = React.memo(function Portrait({ face, speech }) {
   const id = useId();
   const pose = poses[face];
   const plane = (name) => (
@@ -174,7 +174,7 @@ function Portrait({ face, speech }) {
       </g>
     </svg>
   );
-}
+});
 export default function Saher({ mood, speech, onTap }) {
   const face = [
     "Victory",

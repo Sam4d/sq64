@@ -57,7 +57,7 @@ try {
   }
   const download = p.waitForEvent("download");
   await btn("Export games and progress").tap();
-  assert.equal((await download).suggestedFilename(), "sq64-backup.json");
+  assert.equal((await download).suggestedFilename(), "rooked-backup.json");
   p.on("dialog", (d) => d.accept());
   const n = await p.locator(".gameRow").count();
   await btn("Delete game").tap();

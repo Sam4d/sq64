@@ -184,7 +184,7 @@ export function StudyExport({ base, game, moves }) {
     a.href = URL.createObjectURL(
       new Blob([g.pgn()], { type: "application/x-chess-pgn" }),
     );
-    a.download = "sq64-analysis.pgn";
+    a.download = "rooked-analysis.pgn";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }

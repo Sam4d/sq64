@@ -43,6 +43,50 @@ export default async function social(req, res) {
     // Polling a game needs only the authenticated player and the two participants.
     if (op === "poll")
       return send(await get(matches().select().eq("id", id).or(mine).single()));
+    if (
+      ["accept", "decline", "move", "offer", "resign", "cancel"].includes(op)
+    ) {
+      const match = await get(
+        matches().select().eq("id", id).or(mine).single(),
+      );
+
+      if (revision !== match.revision)
+        return res
+          .status(409)
+          .json({ error: "Game changed. Refresh and retry." });
+      const next = changeMatch(match, me, op, move);
+      const updated = await get(
+        matches()
+          .update(next)
+          .eq("id", id)
+          .eq("revision", revision)
+          .select()
+          .single(),
+      );
+      // A player may be offline when the opponent resigns or delivers mate.
+      if (updated.state !== "playing" && updated.moves.length) {
+        try {
+          const players = [updated.sender, updated.recipient];
+          const names = await get(profiles().select().in("id", players));
+          await get(
+            history().upsert(
+              players.map((owner, i) => {
+                const game = matchArchive(
+                  updated,
+                  i === 0 ? "w" : "b",
+                  names.find((p) => p.id === players[1 - i]).handle,
+                );
+                return { owner, local_id: game.id, game };
+              }),
+            ),
+          );
+        } catch {
+          // The move is committed. Clients can still archive from the room.
+          console.warn("Match saved but history sync failed");
+        }
+      }
+      return send(updated);
+    }
     const profile = await get(profiles().select().eq("id", me).maybeSingle());
     if (!profile) {
       if (op === "register") await get(profiles().insert({ id: me, handle }));
@@ -107,59 +151,18 @@ export default async function social(req, res) {
         links().select().eq("id", id).eq("accepted", true).or(mine).single(),
       );
       await challenge(link.sender === me ? link.recipient : link.sender);
-    } else if (
-      ["accept", "decline", "move", "offer", "resign", "cancel"].includes(op)
-    ) {
-      const match = await get(
-        matches().select().eq("id", id).or(mine).single(),
-      );
-
-      if (revision !== match.revision)
-        return res
-          .status(409)
-          .json({ error: "Game changed. Refresh and retry." });
-      const next = changeMatch(match, me, op, move);
-      const updated = await get(
-        matches()
-          .update(next)
-          .eq("id", id)
-          .eq("revision", revision)
-          .select()
-          .single(),
-      );
-      // A player may be offline when the opponent resigns or delivers mate.
-      if (updated.state !== "playing" && updated.moves.length) {
-        try {
-          const players = [updated.sender, updated.recipient];
-          const names = await get(profiles().select().in("id", players));
-          await get(
-            history().upsert(
-              players.map((owner, i) => {
-                const game = matchArchive(
-                  updated,
-                  i === 0 ? "w" : "b",
-                  names.find((p) => p.id === players[1 - i]).handle,
-                );
-                return { owner, local_id: game.id, game };
-              }),
-            ),
-          );
-        } catch {
-          // The move is committed. Clients can still archive from the room.
-          console.warn("Match saved but history sync failed");
-        }
-      }
-      return send(updated);
     }
     if (["save", "delete"].includes(op)) return send({ ok: true });
-    const friends = await get(links().select().or(mine));
-    const rooms = await get(
-      matches()
-        .select()
-        .or(mine)
-        .neq("state", "declined")
-        .order("created_at", { ascending: false }),
-    );
+    const [friends, rooms] = await Promise.all([
+      get(links().select().or(mine)),
+      get(
+        matches()
+          .select()
+          .or(mine)
+          .neq("state", "declined")
+          .order("created_at", { ascending: false }),
+      ),
+    ]);
     const ids = [
       ...new Set(
         [...rooms, ...friends].map((r) =>

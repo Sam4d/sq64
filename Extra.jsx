@@ -16,7 +16,7 @@ export function Share({ game, task }) {
         onClick={async () => {
           try {
             if (navigator.share)
-              await navigator.share({ url: link, title: "sq64" });
+              await navigator.share({ url: link, title: "rooked" });
             else {
               await navigator.clipboard.writeText(link);
               set("Link copied");

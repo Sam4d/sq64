@@ -3,6 +3,7 @@ import { catStyle } from "./styles.js";
 import React from "react";
 import {
   Check,
+  UsersRound,
   Settings2,
   BrainCircuit,
   Cpu,
@@ -14,6 +15,7 @@ import {
 import { Opponent, catName } from "./Opponent";
 import { Icon, Select, Rating } from "./Settings";
 export function PlaySetup({
+  invited,
   book,
   pickedOpening,
   chooseOpening,
@@ -41,6 +43,16 @@ export function PlaySetup({
     <>
       <div className="row">
         <h1>{coached ? "Play with Saher" : "New game"}</h1>
+        {!coached && (
+          <button
+            className="friendsJump"
+            data-pending={invited}
+            onClick={() => show("Friends")}
+          >
+            <UsersRound size={18} />
+            Friends
+          </button>
+        )}
         <Icon title="Game settings" onClick={() => show("Settings")}>
           <Settings2 />
         </Icon>
@@ -197,6 +209,7 @@ export function useTurns({
   depth,
   elo,
   engine,
+  botPace,
   warn,
 }) {
   effect(() => {
@@ -225,7 +238,8 @@ export function useTurns({
   effect(() => {
     if (task?.drill) {
       if (auto && !outcome) {
-        const due = performance.now() + replyDelay();
+        const due =
+          performance.now() + replyDelay(Infinity, Math.random, botPace);
         let timer;
         const stop = playStock(game, 14, 2400, (m) => {
           if (m)
@@ -253,7 +267,11 @@ export function useTurns({
       timer;
     const due =
       performance.now() +
-      replyDelay(time ? timeLeft(bank.current[turn], stamp.current) : Infinity);
+      replyDelay(
+        time ? timeLeft(bank.current[turn], stamp.current) : Infinity,
+        Math.random,
+        botPace,
+      );
     const deliver = (m) => {
       if (!cancelled)
         timer = setTimeout(
@@ -283,7 +301,7 @@ export function useTurns({
           });
         else stock();
       },
-      time && bank.current[turn] < 2 ? 0 : 24,
+      botPace === "Instant" || (time && bank.current[turn] < 2) ? 0 : 16,
     );
     return () => {
       clearTimeout(launch);
@@ -291,5 +309,5 @@ export function useTurns({
       clearTimeout(timer);
       stop?.();
     };
-  }, [game, active, outcome, auto, engine]);
+  }, [game, active, outcome, auto, engine, botPace]);
 }

@@ -132,7 +132,7 @@ export default function Review({ phone, data, book, coords, close, inert }) {
         board.setComment(rows[i].label + " · " + rows[i].note);
     }
     const a = document.createElement("a");
-    a.download = "sq64-" + data.id + ".pgn";
+    a.download = "rooked-" + data.id + ".pgn";
     a.href = URL.createObjectURL(
       new Blob([board.pgn()], { type: "application/x-chess-pgn" }),
     );

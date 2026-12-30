@@ -1,3 +1,5 @@
+import { watchFriends } from "./friends";
+import { timeline } from "./analysis";
 import { matchArchive } from "./online.js";
 import { watchSync, syncProgress, guestAvailable, copyGuest } from "./progress";
 import { cue, soundMove } from "./sound";
@@ -6,15 +8,31 @@ import { accountIdentity, configured, request, returning } from "./identity";
 import { archive, mergeGames } from "./archive";
 import { Chess } from "chess.js";
 import Board, { usePlan } from "./Board";
+const startFen = new Chess().fen();
 function Match({ profile, initial, leave, opponent }) {
   const [room, set] = useState(initial),
     [msg, say] = useState(""),
     [sending, busy] = useState(false);
-  const game = useMemo(() => {
-    const g = new Chess();
-    room.moves.forEach((m) => g.move(m));
-    return g;
-  }, [room.revision]);
+  const [pending, preview] = useState(null);
+  const previousLine = React.useRef([]);
+  const line = useMemo(
+    () => timeline(startFen, room.moves, previousLine.current),
+    [room.moves],
+  );
+  useEffect(() => {
+    previousLine.current = line;
+  }, [line]);
+  const visible = useMemo(
+    () =>
+      pending && room.revision === pending.revision
+        ? [...line, pending.move]
+        : line,
+    [line, pending, room.revision],
+  );
+  const game = useMemo(
+    () => new Chess(visible.at(-1)?.after || startFen),
+    [visible],
+  );
   const plan = usePlan(game),
     side = profile.id === room.sender ? "w" : "b",
     playing = room.state === "playing";
@@ -27,7 +45,7 @@ function Match({ profile, initial, leave, opponent }) {
       return;
     }
     if (playing && room.moves.length > old.moves.length) {
-      const m = game.history({ verbose: true }).at(-1);
+      const m = line.at(-1);
       soundMove(m, m.color === side);
     }
     if (room.draw_by && room.draw_by !== old.draw_by) cue("drawoffer");
@@ -59,22 +77,39 @@ function Match({ profile, initial, leave, opponent }) {
         polling = false;
       }
     }
+    const unwatch = watchFriends((table, next) => {
+      if (table === "sq_matches" && next.id === room.id) update(next);
+    });
     const tick = setInterval(poll, game.turn() === side ? 3500 : 1100);
     document.addEventListener("visibilitychange", poll);
     return () => {
+      unwatch();
       stopped = true;
       clearInterval(tick);
       document.removeEventListener("visibilitychange", poll);
     };
   }, [playing, room.revision]);
-  async function action(op, move) {
+  async function action(op, move, candidate) {
+    if (sending) return;
+    if (op === "move") {
+      preview({
+        revision: room.revision,
+        move: candidate ?? new Chess(game.fen()).move(move),
+      });
+    }
     busy(true);
     try {
       update(await request(op, { move, id: room.id, revision: room.revision }));
       say("");
     } catch (e) {
       say(e.message);
+      try {
+        update(await request("poll", { id: room.id }));
+      } catch {
+        say("Reconnecting…");
+      }
     } finally {
+      preview(null);
       busy(false);
     }
   }
@@ -98,7 +133,8 @@ function Match({ profile, initial, leave, opponent }) {
           plan,
           coords: true,
           enabled: playing && !sending && game.turn() === side,
-          move: (m) => action("move", m),
+          moves: visible,
+          move: (m, candidate) => action("move", m, candidate),
           flip: side === "b",
         }}
       />
@@ -125,7 +161,7 @@ function Match({ profile, initial, leave, opponent }) {
     </div>
   );
 }
-export default function Account() {
+export default function Account({ friendsOnly = false }) {
   const [working, workingSet] = useState(false);
   const [syncState, setSyncState] = useState("");
   const [guest, offerGuest] = useState(guestAvailable);
@@ -174,9 +210,11 @@ export default function Account() {
     const refresh = () => {
       if (!document.hidden) load("lobby", {}, true);
     };
+    const unwatch = watchFriends(refresh);
     const timer = setInterval(refresh, 4500);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      unwatch();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -209,7 +247,7 @@ export default function Account() {
     }
   }
   useEffect(() => {
-    if (profile) sync();
+    if (profile && !friendsOnly) sync();
   }, [profile?.id]);
   if (!configured)
     return (
@@ -323,13 +361,15 @@ export default function Account() {
           Sign out
         </button>
       </div>
-      <div className="row">
-        <small role="status">{syncState}</small>
-        <button onClick={() => (profile ? sync() : syncProgress())}>
-          Sync now
-        </button>
-      </div>
-      {guest && (
+      {!friendsOnly && (
+        <div className="row">
+          <small role="status">{syncState}</small>
+          <button onClick={() => (profile ? sync() : syncProgress())}>
+            Sync now
+          </button>
+        </div>
+      )}
+      {!friendsOnly && guest && (
         <button
           onClick={async () => {
             if (
@@ -411,6 +451,12 @@ export default function Account() {
         </form>
       )}
       <small role="status">{msg}</small>
+      {profile && !friends.length && !rooms.length && (
+        <small>
+          Enter a username to play now or send a friend request. Share @
+          {profile.handle} so others can find you.
+        </small>
+      )}
       {profile && (
         <>
           {rooms.length > 0 && <b>Games</b>}

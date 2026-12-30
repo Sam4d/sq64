@@ -1,3 +1,5 @@
+import { Chess } from "chess.js";
+import { preferences } from "./styles.js";
 import { policy, temperature, bands } from "./strength.js";
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
@@ -8,35 +10,47 @@ async function load() {
   const res = await fetch("/maia3-5m.fp16.onnx");
   if (!res.ok) throw Error("Maia download failed");
   const total = Number(res.headers.get("content-length"));
-  const reader = res.body.getReader(),
-    parts = [];
+  const reader = res.body.getReader();
+  const bytes =
+    total && !res.headers.get("content-encoding")
+      ? new Uint8Array(total)
+      : null;
+  const parts = [];
   let received = 0,
     last = -1;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    if (bytes) bytes.set(value, received);
+    else parts.push(value);
     received += value.length;
-    parts.push(value);
-    const pct = total ? Math.floor((received * 100) / total) : 0;
+    const pct = bytes
+      ? Math.min(100, Math.floor((received * 20) / total) * 5)
+      : 0;
     if (pct !== last) {
       last = pct;
       self.postMessage({ progress: pct });
     }
   }
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-  const model = await ort.InferenceSession.create(bytes);
+  const model = await ort.InferenceSession.create(
+    bytes ?? new Uint8Array(await new Blob(parts).arrayBuffer()),
+  );
   self.postMessage({ ready: true });
   return model;
 }
-self.onmessage = async ({
-  data: { id, elo, rating, board, turn, moves, style, warm, observed },
-}) => {
+self.onmessage = async ({ data: { id, elo, rating, fen, warm, observed } }) => {
   try {
     session ??= load();
     if (warm) {
       await session;
       return;
     }
+    const game = new Chess(fen);
+    const legal = game.moves({ verbose: true });
+    const moves = legal.map((m) => m.lan);
+    const turn = game.turn();
+    const board = game.board().flat();
+    const style = observed ? null : preferences(game, elo, legal);
     const index = (s) =>
       s.charCodeAt(0) - 97 + 8 * (turn === "w" ? s[1] - 1 : 8 - s[1]);
     const tokens = new Float32Array(768);
@@ -49,8 +63,8 @@ self.onmessage = async ({
         ] = 1;
     const elos = observed ? bands : [elo],
       n = elos.length;
-    const batch = new Float32Array(n * 768);
-    for (let i = 0; i < n; i++) batch.set(tokens, i * 768);
+    const batch = n === 1 ? tokens : new Float32Array(n * 768);
+    if (n > 1) for (let i = 0; i < n; i++) batch.set(tokens, i * 768);
     const { logits_move } = await (
       await session
     ).run({

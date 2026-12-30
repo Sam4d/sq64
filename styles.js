@@ -10,6 +10,7 @@ export function preferences(game, elo, legal = game.moves({ verbose: true })) {
       castle = m.san.startsWith("O-O"),
       central = /[cdef][3456]/.test(m.to);
     const safe =
+      style === "Defensive" &&
       game.isAttacked(m.from, game.turn() === "w" ? "b" : "w") &&
       !game.isAttacked(m.to, game.turn() === "w" ? "b" : "w");
     map[m.lan] =

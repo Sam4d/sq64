@@ -866,3 +866,42 @@
 .back .friendMatch small:empty {
   display: none;
 }
+.app .setup .friendsJump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink);
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.app .setup .friendsJump:hover {
+  background: var(--action);
+  color: black;
+}
+.friendsJump[data-pending="true"]::after {
+  content: "";
+  background: var(--action);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.app .mobileBar {
+  position: relative;
+}
+.app .mobileFriends {
+  position: absolute;
+  right: 48px;
+  min-height: 38px;
+  min-width: 38px;
+}
+.mobileFriends[data-pending="true"]::after {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}

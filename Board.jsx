@@ -227,10 +227,29 @@ const Surface = React.memo(function Surface({
         ),
     };
   }, [game, moves]);
+  // Populate destinations after paint, retaining the direct lookup for
+  // inputs that arrive first. Each immutable board has its own cache.
+  const destinations = useMemo(() => new Map(), [game]);
+  React.useEffect(() => {
+    if (!enabled || waiting || !window.requestIdleCallback) return;
+    const idle = window.requestIdleCallback((deadline) => {
+      if (deadline.timeRemaining() < 6) return;
+      const groups = new Map();
+      for (const m of game.moves({ verbose: true })) {
+        if (!groups.has(m.from)) groups.set(m.from, []);
+        groups.get(m.from).push(m);
+      }
+      for (const [s, list] of groups) destinations.set(s, list);
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, [game, enabled, waiting, destinations]);
   const legal = useMemo(() => {
     if (!selected) return [];
     if (!waiting)
-      return enabled ? game.moves({ square: selected, verbose: true }) : [];
+      return enabled
+        ? (destinations.get(selected) ??
+            game.moves({ square: selected, verbose: true }))
+        : [];
     const parts = game.fen().split(" ");
     parts[1] = waiting;
     parts[3] = "-";
@@ -245,7 +264,7 @@ const Surface = React.memo(function Surface({
       }
     }
     return options;
-  }, [selected, waiting, game, enabled]);
+  }, [selected, waiting, game, enabled, destinations]);
   function play(to) {
     if (legal.some((m) => m.to === to && m.promotion)) promote([selected, to]);
     else if (waiting) pre(selected + to);
@@ -373,17 +392,27 @@ const Surface = React.memo(function Surface({
     };
   }, [flip]);
   const previousSquares = useRef([]);
+  const labels = useMemo(
+    () =>
+      squares.map((s) => {
+        const p = game.get(s);
+        return p
+          ? s +
+              " " +
+              (p.color === "w" ? "white " : "black ") +
+              pieceName[p.type]
+          : s;
+      }),
+    [squares, game],
+  );
   React.useLayoutEffect(() => {
     const nodes = boardRef.current.children;
+    const targets = new Set(legal.map((m) => m.to));
     for (let i = 0; i < 64; i++) {
       const s = squares[i],
-        p = game.get(s),
-        target = legal.some((m) => m.to === s);
-      const label =
-        s +
-        (p
-          ? " " + (p.color === "w" ? "white " : "black ") + pieceName[p.type]
-          : "");
+        label = labels[i],
+        target = targets.has(s);
+      const occupied = label !== s;
       const classes =
         "square " +
         (wrong === s
@@ -393,10 +422,12 @@ const Surface = React.memo(function Surface({
             : "") +
         (marks.includes(s) ? "marked " : "") +
         ((i + (i >> 3)) % 2 ? "dark " : "") +
-        ([last?.to, last?.from].includes(s) ? "recent " : "") +
+        (last?.to === s || last?.from === s ? "recent " : "") +
         (enabled && s === selected ? "chosen " : "") +
-        (checked && p?.type === "k" && p.color === checked ? "check" : "") +
-        (target ? (p ? " captureTarget" : " legalTarget") : "");
+        (checked && label.endsWith(" king") && game.get(s)?.color === checked
+          ? "check"
+          : "") +
+        (target ? (occupied ? " captureTarget" : " legalTarget") : "");
       const old = previousSquares.current[i];
       if (old?.square !== s || old.label !== label)
         nodes[i].setAttribute("aria-label", label);
@@ -406,6 +437,7 @@ const Surface = React.memo(function Surface({
     }
   }, [
     squares,
+    labels,
     game,
     legal,
     wrong,

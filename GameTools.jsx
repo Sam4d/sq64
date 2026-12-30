@@ -42,7 +42,7 @@ function backup(games) {
       type: "application/json",
     }),
   );
-  a.download = "sq64-backup.json";
+  a.download = "rooked-backup.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }

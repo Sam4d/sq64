@@ -52,16 +52,12 @@ export function human(game, elo, rating, observed) {
     };
     if (status === "ready") done.start();
     pending.set(id, done);
-    const legal = game.moves({ verbose: true });
     maia.postMessage({
       id,
       elo,
       rating,
       observed,
-      style: observed ? null : preferences(game, elo, legal),
-      board: game.board().flat(),
-      turn: game.turn(),
-      moves: legal.map((m) => m.lan),
+      fen: game.fen(),
     });
   });
 }
@@ -154,7 +150,16 @@ export function playStock(game, depth, elo, callback, random = Math.random) {
     (best, lines) => {
       const top = lines[0];
       if (!best || !top || best !== top.moves[0]) return callback(best);
-      const prefs = preferences(game, elo);
+      // Stockfish only compares its top lines. Avoid building verbose SAN
+      // moves for every unrelated piece in the position.
+      const origins = new Set(
+        lines.filter(Boolean).map((l) => l.moves[0].slice(0, 2)),
+      );
+      const prefs = preferences(
+        game,
+        elo,
+        [...origins].flatMap((square) => game.moves({ square, verbose: true })),
+      );
       const score = (a) => a.cp + 35 * (prefs[a.moves[0]] || 0);
       const choice = lines
         .filter(Boolean)

@@ -1,3 +1,4 @@
+import { connectFriends, watchFriends } from "./friends";
 import { startProgress, syncProgress, defaults } from "./progress";
 import { PieceSet } from "./pieces";
 import Account from "./Account";
@@ -14,6 +15,7 @@ import { createRoot } from "react-dom/client";
 import { Chess } from "chess.js";
 import {
   Menu,
+  UsersRound,
   ChartNoAxesCombined,
   Eye,
   EyeOff,
@@ -207,6 +209,18 @@ function App() {
   );
 }
 function Trainer({ setName, choosePieces }) {
+  const [invited, notifyInvite] = state(false);
+  effect(
+    () =>
+      watchFriends((table, row, incoming) => {
+        if (
+          incoming &&
+          (table === "sq_matches" ? row.state === "invited" : !row.accepted)
+        )
+          notifyInvite(true);
+      }),
+    [],
+  );
   const [phone, setPhone] = state(phoneScreen.matches);
   effect(() => {
     const update = () => setPhone(phoneScreen.matches);
@@ -216,6 +230,8 @@ function Trainer({ setName, choosePieces }) {
   effect(() => {
     const err = () => say("Game saved locally. History sync paused.");
     window.addEventListener("sync-error", err);
+    if (new URLSearchParams(location.search).has("friends") && !openProfile)
+      show("Friends");
     if (openProfile) {
       show("Your progress");
       const url = new URL(location.href);
@@ -265,6 +281,7 @@ function Trainer({ setName, choosePieces }) {
     [modal, show] = state(""),
     [elo, setElo] = saved("elo", 1200),
     [rating, rate] = saved("rating", 1000),
+    [botPace, setBotPace] = saved("botPace", "Natural"),
     [engine, setEngine] = saved("engine", "Maia"),
     [color, setColor] = state(resume?.side ?? "w"),
     [side, setSide] = state(resume?.side ?? "w"),
@@ -373,7 +390,10 @@ function Trainer({ setName, choosePieces }) {
   effect(() => {
     previous.current = all;
   }, [all]);
-  const visible = useMemo(() => all.slice(0, cursor), [all, cursor]);
+  const visible = useMemo(
+    () => (cursor === all.length ? all : all.slice(0, cursor)),
+    [all, cursor],
+  );
   const game = useMemo(
     () => new Chess(visible.at(-1)?.after || base),
     [base, visible],
@@ -381,12 +401,24 @@ function Trainer({ setName, choosePieces }) {
   const material = useMemo(() => materialAt(game, visible), [game, visible]);
   const plan = usePlan(game);
   const repetition = useMemo(() => {
-    const key = (f) => f.split(" ").slice(0, 4).join(" ");
+    // A repetition must have the same player to move. Irreversible moves
+    // also bound the search, even late in a long game.
+    if (visible.length < 8) return false;
+    const key = (fen) =>
+      fen.slice(0, fen.lastIndexOf(" ", fen.lastIndexOf(" ") - 1));
     const target = key(game.fen());
-    return (
-      [base, ...visible.map((m) => m.after)].filter((f) => key(f) === target)
-        .length >= 3
-    );
+    let count = 1;
+    for (let i = visible.length - 1; i >= 0; i--) {
+      const m = visible[i];
+      if (m.piece === "p" || m.captured) break;
+      if (
+        (visible.length - i) % 2 === 0 &&
+        key(m.before) === target &&
+        ++count === 3
+      )
+        return true;
+    }
+    return false;
   }, [visible, game, base]);
   const history = useMemo(() => visible.map((m) => m.san), [visible]);
   const grades = useGrades(all, book, active);
@@ -573,6 +605,9 @@ function Trainer({ setName, choosePieces }) {
       window.removeEventListener("keydown", keys);
     };
   });
+  effect(() => {
+    if (modal === "Friends" || modal === "Your progress") notifyInvite(false);
+  }, [modal, invited]);
   const previousModal = useRef("");
   effect(() => {
     if (location.hash === "#games") historyList();
@@ -939,6 +974,7 @@ function Trainer({ setName, choosePieces }) {
     depth,
     elo,
     engine,
+    botPace,
     warn,
   });
   effect(() => {
@@ -1469,7 +1505,7 @@ function Trainer({ setName, choosePieces }) {
         </Icon>
         <button
           className="logo"
-          aria-label="sq64 home"
+          aria-label="Rooked home"
           onClick={() => navigate("Play")}
         >
           <img src="/mark.svg" />
@@ -1478,9 +1514,20 @@ function Trainer({ setName, choosePieces }) {
             : puzzle
               ? "Puzzles"
               : tab === "Play"
-                ? "sq64"
+                ? "rooked"
                 : tab}
         </button>
+        {phone && setup && !coached && !report && !lab && (
+          <button
+            className="icon mobileFriends friendsJump"
+            data-pending={invited}
+            aria-label="Friends"
+            title="Friends"
+            onClick={() => show("Friends")}
+          >
+            <UsersRound />
+          </button>
+        )}
         <Icon title="Settings" onClick={() => show("Settings")}>
           <Settings />
         </Icon>
@@ -1517,7 +1564,7 @@ function Trainer({ setName, choosePieces }) {
         <div className="bar">
           <button className="logo" onClick={() => navigate("Play")}>
             <img src="/mark.svg" alt="" />
-            sq64
+            rooked
           </button>
           <nav>
             {Object.entries(nav).map(([name, I]) => (
@@ -1656,6 +1703,7 @@ function Trainer({ setName, choosePieces }) {
               {setup ? (
                 <PlaySetup
                   {...{
+                    invited,
                     coached,
                     show,
                     engine,
@@ -1931,6 +1979,18 @@ function Trainer({ setName, choosePieces }) {
                   </label>
                 </div>
                 <SoundPreview />
+                <label>
+                  Bot reply speed
+                  <select
+                    aria-label="Bot reply speed"
+                    value={botPace}
+                    onChange={(e) => setBotPace(e.target.value)}
+                  >
+                    <option>Natural</option>
+                    <option>Quick</option>
+                    <option>Instant</option>
+                  </select>
+                </label>
                 <Storage />
                 <label>
                   Check for blunders before moving
@@ -2000,20 +2060,24 @@ function Trainer({ setName, choosePieces }) {
               </>
             ) : (
               <>
-                <Account />
-                <Rating
-                  label="Puzzle rating"
-                  value={rating}
-                  onChange={(v) => {
-                    rate(v);
-                    if (puzzle) nextPuzzle(theme, v);
-                  }}
-                />
-                <p>
-                  {done.length} of {courses.length} lessons complete
-                </p>
-                <p>{seen.length} puzzles solved</p>
-                <small>Training settings are saved on this browser.</small>
+                <Account friendsOnly={modal === "Friends"} />
+                {modal !== "Friends" && (
+                  <>
+                    <Rating
+                      label="Puzzle rating"
+                      value={rating}
+                      onChange={(v) => {
+                        rate(v);
+                        if (puzzle) nextPuzzle(theme, v);
+                      }}
+                    />
+                    <p>
+                      {done.length} of {courses.length} lessons complete
+                    </p>
+                    <p>{seen.length} puzzles solved</p>
+                    <small>Training settings are saved on this browser.</small>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -2025,6 +2089,7 @@ function Trainer({ setName, choosePieces }) {
 authReady.then((session) => {
   playerInitial = session.user?.email?.charAt(0).toUpperCase();
   startProgress(session);
+  connectFriends();
   resume = restore(route());
   createRoot(document.getElementById("root")).render(<App />);
 });

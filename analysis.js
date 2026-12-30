@@ -125,7 +125,7 @@ export function timeline(base, moves, prev = []) {
     prev[0].before === base
   )
     i++;
-  if (i === moves.length) return prev.slice(0, i);
+  if (i === moves.length) return prev.length === i ? prev : prev.slice(0, i);
   const g = new Chess(prev[i - 1]?.after || base);
   return [...prev.slice(0, i), ...moves.slice(i).map((m) => g.move(m))];
 }

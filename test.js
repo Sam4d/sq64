@@ -106,3 +106,11 @@ assert.equal(
 );
 assert.equal(replyDelay(5), 250);
 assert.equal(replyDelay(0), 0);
+assert.equal(
+  replyDelay(60, () => 0.5, "Quick"),
+  365,
+);
+assert.equal(
+  replyDelay(60, () => 0.5, "Instant"),
+  0,
+);

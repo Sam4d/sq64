@@ -68,6 +68,8 @@ async function player(n) {
         headers: { host: new URL(r.url()).host, ...(await r.allHeaders()) },
         body: r.postDataJSON(),
       };
+    if (req.body.op === "move" && n === 1)
+      await new Promise((r) => setTimeout(r, 650));
     let status = 200;
     await social(req, {
       setHeader() {},
@@ -81,7 +83,8 @@ async function player(n) {
       },
     });
   });
-  await page.goto(site + "/?profile=1");
+  await page.goto(site);
+  await page.getByRole("button", { name: "Friends", exact: true }).tap();
   return page;
 }
 const tap = (p, name) => p.getByRole("button", { name, exact: true }).tap();
@@ -110,7 +113,10 @@ try {
   await challenge(a);
   await tap(a, "Withdraw");
   await a.getByText("Invited", { exact: true }).waitFor({ state: "hidden" });
-  await challenge(a);
+  await a.getByLabel("Player username").fill("Tabby");
+  await tap(a, "Add friend");
+  await tap(b, "Accept friend");
+  await tap(a, "Invite to play");
   await tap(b, "Accept game");
   await tap(a, "Play now");
   for (const p of [a, b]) {
@@ -131,6 +137,7 @@ try {
     for (const [i, p] of [a, b].entries())
       await p.screenshot({ path: "/tmp/sqgame" + i + ".png" });
   await move(a, "f2", "f3");
+  await a.locator('.friendMatch [data-square="f3"]').waitFor({ timeout: 400 });
   await move(b, "e7", "e5");
   await move(a, "g2", "g4");
   await move(b, "d8", "h4");

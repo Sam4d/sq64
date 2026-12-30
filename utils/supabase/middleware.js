@@ -16,7 +16,7 @@ export async function requirePlayer(req, res) {
           req.headers.origin,
         )))
   ) {
-    res.status(403).json({ error: "Use the sq64 app to sign in." });
+    res.status(403).json({ error: "Use the rooked app to sign in." });
     return;
   }
   try {
