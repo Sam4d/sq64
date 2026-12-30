@@ -68,3 +68,30 @@ assert.equal(status, 403);
 console.log(
   "Session refresh, verified user, secure cookies and cross-site rejection passed",
 );
+
+const { default: social } = await import("./netlify/functions/social.mjs");
+const { default: games } = await import("./netlify/functions/games.mjs");
+const origin = "https://sq64.netlify.app";
+const call = (headers, body = "{}") =>
+  social(
+    new Request(origin + "/api/social", { method: "POST", headers, body }),
+  );
+assert.equal((await social(new Request(origin + "/api/social"))).status, 405);
+assert.equal((await call({}, "bad")).status, 400);
+assert.equal(
+  (await call({ "x-sq64": "1", origin: "https://other.test" })).status,
+  403,
+);
+assert.equal((await call({ "x-sq64": "1", origin })).status, 401);
+delete process.env.SUPABASE_SECRET_KEY;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+const refreshed = await call({ "x-sq64": "1", origin, cookie });
+assert.equal(refreshed.status, 503);
+assert(refreshed.headers.getSetCookie().some((s) => s.includes("Secure")));
+assert.equal(
+  (await games(new Request(origin + "/api/games?site=invalid"))).status,
+  400,
+);
+console.log(
+  "Netlify auth responses, HTTPS cookies and game-import validation passed",
+);

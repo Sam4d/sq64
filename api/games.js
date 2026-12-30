@@ -10,7 +10,7 @@ export default async function games(req, res) {
   async function get(url, json = false) {
     const response = await fetch(url, {
       headers: {
-        "User-Agent": "sq64/1.0 (https://sq64-plum.vercel.app)",
+        "User-Agent": "sq64/1.0 (https://sq64.netlify.app)",
         Accept: json ? "application/json" : "application/x-chess-pgn",
       },
       signal: AbortSignal.timeout(12500),

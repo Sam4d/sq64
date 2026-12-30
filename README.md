@@ -1,6 +1,6 @@
 # sq64
 
-Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `npm run dev` with Node 26. Use `npm run build` to build the Vite app and its offline worker. Username imports use the Vercel function in api/games.js. No API keys are required.
+Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `npm run dev` with Node 26. Use `npm run build` to build the Vite app and its offline worker. The production site is [sq64 on Netlify](https://sq64.netlify.app/). Public game imports run through Netlify Functions without API keys.
 
 - Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Maia has a separate startup budget of 90 seconds and a four-second inference timeout. If loading or prediction fails, Saher identifies the Stockfish fallback. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
 - The 200–2800 slider controls a target. Stockfish uses UCI_Elo from 1320 upward. Below that floor the engine mixes in beginner moves favoring captures and checks. Maia samples moves at the selected strength independently of puzzle progress. These targets are approximate. Local puzzle scores use the Elo expected score against the puzzle rating with K = 30.

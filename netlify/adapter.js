@@ -1,6 +1,7 @@
 export function adapt(handler) {
   return async (request) => {
-    let status = 200;
+    let status = 200,
+      response;
     const headers = new Headers();
     const res = {
       status(value) {
@@ -12,23 +13,35 @@ export function adapt(handler) {
         else headers.set(k, v);
       },
       end() {
-        return new Response(null, { status, headers });
+        return (response = new Response(null, { status, headers }));
       },
       json(value) {
-        return Response.json(value, { status, headers });
+        return (response = Response.json(value, { status, headers }));
       },
     };
-    return handler(
+    let body = null;
+    if (request.method === "POST") {
+      try {
+        body = await request.json();
+      } catch {
+        return res.status(400).json({ error: "Invalid JSON." });
+      }
+    }
+    const url = new URL(request.url);
+    // Middleware may end the response before the API handler returns.
+    await handler(
       {
         method: request.method,
         headers: {
-          host: new URL(request.url).host,
           ...Object.fromEntries(request.headers),
+          host: url.host,
+          "x-forwarded-proto": url.protocol.slice(0, -1),
         },
-        query: Object.fromEntries(new URL(request.url).searchParams),
-        body: request.method === "POST" ? await request.json() : null,
+        query: Object.fromEntries(url.searchParams),
+        body,
       },
       res,
     );
+    return response;
   };
 }
