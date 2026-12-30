@@ -158,7 +158,7 @@ try {
     await p.evaluate((id) => localStorage["sq64:" + id + ":rating"], user.id),
     "1250",
   );
-  await p.getByLabel("Friend’s handle").fill("CatTwo");
+  await p.getByLabel("Player username").fill("CatTwo");
   await p.getByText("Add friend", { exact: true }).tap();
   await p.getByText("Pending", { exact: true }).waitFor();
   friends[0].accepted = true;

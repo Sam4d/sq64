@@ -3,6 +3,8 @@ export function changeMatch(match, id, action, move) {
   const { sender, recipient, state, moves, draw_by, revision } = match;
   if (id !== sender && id !== recipient) throw Error();
   const next = { revision: revision + 1 };
+  if (state === "invited" && id === sender && action === "cancel")
+    return { ...next, state: "declined" };
   if (
     state === "invited" &&
     id === recipient &&
@@ -40,5 +42,21 @@ export function changeMatch(match, id, action, move) {
       : g.isDraw()
         ? "Draw"
         : "playing",
+  };
+}
+
+export function matchArchive(room, side, opponent) {
+  const playedAt = Date.parse(room.created_at);
+  return {
+    id: playedAt,
+    playedAt,
+    base: new Chess().fen(),
+    moves: room.moves,
+    side,
+    opponent,
+    stored: true,
+    tab: "Friends",
+    outcome: room.state,
+    rows: [],
   };
 }

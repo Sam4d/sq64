@@ -1,3 +1,4 @@
+import { matchArchive } from "./online.js";
 import { watchSync, syncProgress, guestAvailable, copyGuest } from "./progress";
 import { cue, soundMove } from "./sound";
 import React, { useState, useEffect, useMemo } from "react";
@@ -37,26 +38,35 @@ function Match({ profile, initial, leave, opponent }) {
   }
   useEffect(() => {
     if (!playing && room.moves.length)
-      archive({
-        id: Date.parse(room.created_at),
-        base: new Chess().fen(),
-        moves: room.moves,
-        side,
-        opponent,
-        stored: true,
-        tab: "Friends",
-        outcome: room.state,
-        rows: [],
-      }).catch(() => say("Game saved online only."));
+      archive(matchArchive(room, side, opponent)).catch(() =>
+        say("Game saved online only."),
+      );
     if (!playing) return;
-    const tick = setInterval(() => {
-      if (!document.hidden)
-        request("poll", { id: room.id })
-          .then(update)
-          .catch(() => say("Reconnecting…"));
-    }, 2500);
-    return () => clearInterval(tick);
-  }, [playing]);
+    let stopped = false,
+      polling = false;
+    async function poll() {
+      if (stopped || polling || document.hidden) return;
+      polling = true;
+      try {
+        const fresh = await request("poll", { id: room.id });
+        if (!stopped) {
+          update(fresh);
+          say((old) => (old === "Reconnecting…" ? "" : old));
+        }
+      } catch {
+        if (!stopped) say("Reconnecting…");
+      } finally {
+        polling = false;
+      }
+    }
+    const tick = setInterval(poll, game.turn() === side ? 3500 : 1100);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      stopped = true;
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [playing, room.revision]);
   async function action(op, move) {
     busy(true);
     try {
@@ -69,10 +79,13 @@ function Match({ profile, initial, leave, opponent }) {
     }
   }
   return (
-    <div className="friendMatch toolStack">
-      <button onClick={leave}>‹ Lobby</button>
-      <b>
-        vs {opponent} ·{" "}
+    <div className="friendMatch">
+      <div className="row matchTop">
+        <button onClick={leave}>‹ Lobby</button>
+        <b>@{opponent}</b>
+      </div>
+      <b role="status">
+        {side === "w" ? "White" : "Black"} ·{" "}
         {playing
           ? game.turn() === side
             ? "Your turn"
@@ -126,18 +139,28 @@ export default function Account() {
     people.find(
       (p) => p.id === (r.sender === profile.id ? r.recipient : r.sender),
     )?.handle || "Opponent";
-  async function load(op = "lobby", body = {}) {
+  const latest = React.useRef(0),
+    waiting = React.useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  async function load(op = "lobby", body = {}, quiet = false) {
+    if (quiet && waiting.current) return;
+    waiting.current = true;
+    const ticket = ++latest.current;
     try {
       const value = await request(op, body);
+      if (ticket !== latest.current) return;
       if (op === "accept") {
         join(value);
         return;
       }
-      if (["register", "decline"].includes(op)) return load();
+      if (["register", "decline", "cancel"].includes(op)) return load();
       display(value);
-      say("");
+      if (!quiet) say("");
+      return true;
     } catch (e) {
-      say(e.message);
+      if (ticket === latest.current && !quiet) say(e.message);
+    } finally {
+      if (ticket === latest.current) waiting.current = false;
     }
   }
   useEffect(() => {
@@ -147,12 +170,17 @@ export default function Account() {
     });
   }, []);
   useEffect(() => {
-    if (!profile || room) return;
-    const timer = setInterval(() => {
-      if (!document.hidden) load();
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [profile?.id, room]);
+    if (!profile || room || submitting) return;
+    const refresh = () => {
+      if (!document.hidden) load("lobby", {}, true);
+    };
+    const timer = setInterval(refresh, 4500);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [profile?.id, room, submitting]);
   async function sync() {
     say("Syncing…");
     await syncProgress();
@@ -325,41 +353,108 @@ export default function Account() {
         </button>
       )}
       {lobby && (
-        <b>
-          {profile
-            ? "Friends · " + friends.filter((f) => f.accepted).length
-            : "Choose a public player name"}
-        </b>
-      )}
-      {lobby && (
         <form
-          onSubmit={(e) => {
+          className="usernameForm"
+          onSubmit={async (e) => {
             e.preventDefault();
-            load(profile ? "friend" : "register", {
-              handle: e.target.handle.value.toLowerCase(),
-            });
-            e.target.reset();
+            if (submitting) return;
+            const form = e.currentTarget;
+            const op = profile
+              ? e.nativeEvent.submitter?.value || "challenge"
+              : "register";
+            setSubmitting(true);
+            try {
+              if (
+                await load(op, {
+                  handle: form.elements.handle.value
+                    .trim()
+                    .replace(/^@/, "")
+                    .toLowerCase(),
+                })
+              )
+                form.reset();
+            } finally {
+              setSubmitting(false);
+            }
           }}
         >
+          <label htmlFor="playerName">
+            {profile ? "Play someone" : "Choose your username"}
+          </label>
           <input
+            id="playerName"
             name="handle"
             required
-            aria-label={profile ? "Friend’s handle" : "Your handle"}
-            pattern={"[A-Za-z0-9_]{3,22}"}
-            minLength={3}
-            maxLength={22}
-            placeholder={profile ? "Friend’s handle" : "Choose a public handle"}
+            aria-label={profile ? "Player username" : "Your username"}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            pattern="@?[A-Za-z0-9_]{3,22}"
+            maxLength={23}
+            title="3–22 letters, numbers or underscores"
+            placeholder={profile ? "@username" : "Your public username"}
           />
-          <button>{profile ? "Add friend" : "Create profile"}</button>
-        </form>
-      )}
-      {profile && (
-        <>
-          {!friends.length && (
+          {!profile && (
             <small>
-              Add a friend by their player name to invite them to a game.
+              3–22 letters, numbers or underscores. Names are public and saved
+              in lowercase.
             </small>
           )}
+          <button disabled={submitting} className="primary" value="challenge">
+            {profile ? "Challenge" : "Claim username"}
+          </button>
+          {profile && (
+            <button disabled={submitting} value="friend">
+              Add friend
+            </button>
+          )}
+        </form>
+      )}
+      <small role="status">{msg}</small>
+      {profile && (
+        <>
+          {rooms.length > 0 && <b>Games</b>}
+          {rooms.map((r) => (
+            <div className="row matchRow" key={r.id}>
+              <b>@{name(r)}</b>
+              {r.state === "invited" ? (
+                r.sender === profile.id ? (
+                  <>
+                    <small>Invited</small>
+                    <button
+                      onClick={() =>
+                        load("cancel", { id: r.id, revision: r.revision })
+                      }
+                    >
+                      Withdraw
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() =>
+                        load("accept", { id: r.id, revision: r.revision })
+                      }
+                    >
+                      Accept game
+                    </button>
+                    <button
+                      onClick={() =>
+                        load("decline", { id: r.id, revision: r.revision })
+                      }
+                    >
+                      Decline
+                    </button>
+                  </>
+                )
+              ) : (
+                <button onClick={() => join(r)}>
+                  {r.state === "playing" ? "Play now" : r.state}
+                </button>
+              )}
+            </div>
+          ))}
+          {!!friends.length && <b>Friends</b>}
           {friends.map((f) => (
             <div className="row" key={f.id}>
               <b>{name(f)}</b>
@@ -391,42 +486,9 @@ export default function Account() {
               </button>
             </div>
           ))}
-          {rooms.length > 0 && <b>Games with friends</b>}
-          {rooms.map((r) => (
-            <div className="row" key={r.id}>
-              <b>{name(r)}</b>
-              {r.state === "invited" ? (
-                r.sender === profile.id ? (
-                  <small>Invited</small>
-                ) : (
-                  <>
-                    <button
-                      onClick={() =>
-                        load("accept", { id: r.id, revision: r.revision })
-                      }
-                    >
-                      Accept game
-                    </button>
-                    <button
-                      onClick={() =>
-                        load("decline", { id: r.id, revision: r.revision })
-                      }
-                    >
-                      Decline
-                    </button>
-                  </>
-                )
-              ) : (
-                <button onClick={() => join(r)}>
-                  {r.state === "playing" ? "Play now" : r.state}
-                </button>
-              )}
-            </div>
-          ))}
           <button onClick={() => load()}>Refresh lobby</button>
         </>
       )}
-      <small>{msg}</small>
     </div>
   );
 }

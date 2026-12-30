@@ -801,3 +801,68 @@
 .accountLobby .row button {
   flex-shrink: 0;
 }
+.back .accountLobby .usernameForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 2px solid var(--ink);
+  padding-top: 14px;
+  gap: 8px;
+}
+.usernameForm :is(input, label, small),
+.usernameForm button:only-of-type {
+  grid-column: 1/-1;
+}
+.usernameForm label {
+  font-weight: 800;
+  font-size: 18px;
+}
+.back .accountLobby .usernameForm .primary {
+  background: var(--action);
+  color: var(--black);
+}
+.accountLobby .matchRow {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.accountLobby small:empty,
+.panel:has(.friendMatch) > .friendMatch ~ *,
+.panel:has(.friendMatch) > .row:first-child h2 {
+  display: none;
+}
+.back .friendMatch .matchTop b {
+  overflow-wrap: anywhere;
+}
+.back .friendMatch .matchTop {
+  padding-right: 50px;
+  min-height: 44px;
+}
+.back .panel:has(.friendMatch) {
+  position: relative;
+  display: block;
+}
+.back .panel:has(.friendMatch) > .row:first-child {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 1;
+}
+.back .friendMatch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.back .friendMatch > .row button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+.back .friendMatch > .row button:hover {
+  background: var(--hover);
+}
+.back .friendMatch > .row:last-of-type button {
+  flex: 1;
+}
+.back .friendMatch small:empty {
+  display: none;
+}

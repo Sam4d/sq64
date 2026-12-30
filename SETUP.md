@@ -8,11 +8,13 @@ Use Node 22 or newer. Run `npm ci`, then `npm run dev` for the local interface. 
 2. Follow [Supabase’s Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google). Register the Supabase callback URL with Google and save the OAuth client ID and secret in Supabase Auth. For passwordless email, enable email and configure outbound mail. Open the link in the same browser that requested it.
 3. In Auth URL Configuration, set the preferred production site and allow the exact return URLs `https://sq64-plum.vercel.app/` and `https://sq64.netlify.app/` if both serve the project.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` on each host for builds and functions. Local Vite builds also read these from .env.local. The equivalent VITE_ names work too. Set `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) for server functions only. Never prefix a secret with NEXT_PUBLIC_ or VITE_. Redeploy after changes.
-5. Test with two accounts. Choose handles in Profile, add the other handle, accept, invite and play. Check turn enforcement and draw offers. Open Profile on another device to sync history and review it under Games.
+5. Test with two accounts. Claim different usernames in Profile. Enter the other username and select Challenge or Add friend. The recipient can accept in Profile. The sender can then choose Play now. Check turn enforcement and draw offers. Open Profile on another device to sync history and review it under Games.
 
 The Vite browser client handles sign-in and session renewal. The social API refreshes cookies and verifies the player before accessing private tables. Guest progress remains local. Use **Copy guest training to account** in Profile to bring lessons, puzzle progress and repertoire across. Export guest games before signing in and restore them from Games afterwards.
 
 Run `node session-test.js` to test session refresh. To test accounts without real credentials, build with `VITE_SUPABASE_URL=https://sq64test.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture npx vite build --outDir dist-fixture`, run `npx vite preview --outDir dist-fixture --port 4192`, then run `URL=http://localhost:4192 node account-test.js`. Keep fixture builds out of production.
+
+For two-player integration testing, use the same local fixture preview and run `URL=http://localhost:4192 bash test-multiplayer.sh`. Docker runs a disposable PostgreSQL database and PostgREST on loopback. The test supplies two simulated identities, exercises the actual social API in two browsers, and checks that both players receive their game in history. The script removes both containers on exit.
 
 ## Animation and testing
 
