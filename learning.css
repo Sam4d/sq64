@@ -397,7 +397,7 @@ main.library {
   min-width: 0;
 }
 .veil .piece,
-.veil .square i {
+.veil .square::after {
   visibility: hidden;
 }
 .veil .square.recent {

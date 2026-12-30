@@ -1,3 +1,4 @@
+import { storageKey, changed } from "./progress.js";
 import { Chess } from "chess.js";
 export const sides = { w: "White", b: "Black" };
 export const opposite = (c) => (c === "w" ? "b" : "w");
@@ -20,7 +21,7 @@ export function nextClock(seconds, start, increment, now = Date.now()) {
 }
 export function read(key, fallback) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const value = JSON.parse(localStorage.getItem(storageKey(key)));
     if (
       value == null ||
       typeof value !== typeof fallback ||
@@ -51,8 +52,9 @@ export function read(key, fallback) {
 }
 export function write(key, value) {
   try {
-    if (value == null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
+    if (value == null) localStorage.removeItem(storageKey(key));
+    else localStorage.setItem(storageKey(key), JSON.stringify(value));
+    changed(key);
   } catch {}
 }
 export function restore(tab) {

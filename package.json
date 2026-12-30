@@ -15,7 +15,10 @@
   "license": "AGPL-3.0",
   "type": "module",
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/courier-prime": "^6.0.0",
+    "@fontsource/ibm-plex-serif": "^6.0.1",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "chess.js": "^1.4.0",
     "lucide-react": "^1.96.0",

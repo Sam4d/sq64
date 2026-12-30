@@ -1,5 +1,5 @@
 const core = paths.filter((p) =>
-  /^\/(index.html|app.webmanifest|mark.svg|icon-192.png|saher-anime.webp|sounds\/|icy_sea\/|grades\/|flat\/|assets\/(index-|inter-latin-wght))/.test(
+  /^\/(index.html|app.webmanifest|mark.svg|icon-192.png|saher-anime.webp|sounds\/|icy_sea\/|grades\/|flat\/|assets\/(index-|client-|archivo-latin-wght|courier-prime-latin-|ibm-plex-serif-latin-))/.test(
     p,
   ),
 );

@@ -29,10 +29,10 @@
   .setup .matchName:hover b {
     color: var(--accent);
   }
-  .square:hover i {
+  .square.legalTarget:hover::after {
     background: #12281e75;
   }
-  .square:hover i.capture {
+  .square.captureTarget:hover::after {
     background: transparent;
     border-color: #12281e85;
   }
@@ -92,9 +92,11 @@
     display: none;
   }
 }
-.square .landing {
+.board > .landing {
   position: absolute;
-  inset: 8%;
+  width: 10.5%;
+  aspect-ratio: 1;
+  z-index: 3;
   border-radius: 50%;
   pointer-events: none;
   opacity: 0;
@@ -113,14 +115,14 @@
     animation-play-state: paused;
     translate: none !important;
   }
-  .board .square i {
+  .board .square:is(.legalTarget, .captureTarget)::after {
     animation: pop-in 135ms ease-out;
   }
-  .board .square .landing {
+  .board > .landing {
     border: 3px solid #fffbc6;
     animation: land 270ms 95ms ease-out;
   }
-  .board .square .landing.take {
+  .board > .landing.take {
     border: 5px solid #fff3bf;
     box-shadow: 0 0 0 3px #aa5b1766;
   }

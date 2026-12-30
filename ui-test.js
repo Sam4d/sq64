@@ -58,6 +58,7 @@ for (const mobile of [true, false]) {
   await click("Stockfish");
   await click("Start game");
   await shot("play");
+  if (mobile) await click("Navigation");
   await click("Courses");
   await click("Leave game");
   await shot("library");

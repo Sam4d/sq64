@@ -2,15 +2,17 @@
 
 Use Node 22 or newer. Run `npm ci`, then `npm run dev` for the local interface. Run `npm run build` for the static files and offline worker in dist. Host functions alongside the site for public game imports and accounts. Netlify uses netlify.toml and netlify/functions. Vercel uses api directly. The Vite preview server alone does not provide API routes.
 
-## Google accounts and friend games
+## Accounts and friend games
 
-1. Create a Supabase project and run [supabase.sql](supabase.sql) once in its SQL editor. The tables use row level security and are accessible only to the server role.
-2. Follow [Supabase’s Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). Create a Google web OAuth client with the deployed origins and the Supabase provider callback URL. Save its client ID and secret in the Google provider settings in Supabase.
-3. In Supabase Auth URL configuration, set the preferred production site and allow the exact return URLs `https://sq64-plum.vercel.app/` and `https://sq64.netlify.app/` if both serve the project.
-4. Set VITE_SUPABASE_URL for builds and functions and VITE_SUPABASE_PUBLISHABLE_KEY for builds on each host. Set SUPABASE_SERVICE_ROLE_KEY as a secret for server functions only. Never expose the service key through a VITE variable or a client file. Redeploy after configuring both hosts.
-5. Test with two different Google accounts. Choose handles in Profile, add the other handle, accept, invite and play. Check turn enforcement and draw offers. Open Profile on a second device to sync the history and review it under Games.
+1. Apply the SQL files in [supabase/migrations](supabase/migrations) in filename order using Supabase’s GitHub integration or SQL editor. Check the migration history first. Social tables require the server role. A signed-in player can read and write only their own training progress through row-level security.
+2. Follow [Supabase’s Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google). Register the Supabase callback URL with Google and save the OAuth client ID and secret in Supabase Auth. For passwordless email, enable email and configure outbound mail. Open the link in the same browser that requested it.
+3. In Auth URL Configuration, set the preferred production site and allow the exact return URLs `https://sq64-plum.vercel.app/` and `https://sq64.netlify.app/` if both serve the project.
+4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` on each host for builds and functions. Local Vite builds also read these from .env.local. The equivalent VITE_ names work too. Set `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) for server functions only. Never prefix a secret with NEXT_PUBLIC_ or VITE_. Redeploy after changes.
+5. Test with two accounts. Choose handles in Profile, add the other handle, accept, invite and play. Check turn enforcement and draw offers. Open Profile on another device to sync history and review it under Games.
 
-Until credentials are supplied, accounts stay disabled. Guest archives and signed-in archives are separate. To transfer guest games, export a backup before sign-in and restore it from Games after sign-in. Training preferences and course progress stay in the browser. The profile sync merges missing game records. Move grades are calculated on the device. For conflicts, preserve a backup before switching devices.
+The Vite browser client handles sign-in and session renewal. The social API refreshes cookies and verifies the player before accessing private tables. Guest progress remains local. Use **Copy guest training to account** in Profile to bring lessons, puzzle progress and repertoire across. Export guest games before signing in and restore them from Games afterwards.
+
+Run `node session-test.js` to test session refresh. To test accounts without real credentials, build with `VITE_SUPABASE_URL=https://sq64test.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture npx vite build --outDir dist-fixture`, run `npx vite preview --outDir dist-fixture --port 4192`, then run `URL=http://localhost:4192 node account-test.js`. Keep fixture builds out of production.
 
 ## Animation and testing
 

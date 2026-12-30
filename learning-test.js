@@ -107,6 +107,7 @@ try {
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForSelector(".moves button:nth-child(2)");
+  await click("Navigation");
   await click("Puzzles");
   await click("Leave game");
   await page.waitForSelector(".puzzleLevel");

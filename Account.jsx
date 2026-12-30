@@ -1,6 +1,7 @@
+import { watchSync, syncProgress, guestAvailable, copyGuest } from "./progress";
 import { cue, soundMove } from "./sound";
 import React, { useState, useEffect, useMemo } from "react";
-import { authReady, configured, request } from "./identity";
+import { accountIdentity, configured, request, returning } from "./identity";
 import { archive, mergeGames } from "./archive";
 import { Chess } from "chess.js";
 import Board, { usePlan } from "./Board";
@@ -112,6 +113,10 @@ function Match({ profile, initial, leave, opponent }) {
   );
 }
 export default function Account() {
+  const [working, workingSet] = useState(false);
+  const [syncState, setSyncState] = useState("");
+  const [guest, offerGuest] = useState(guestAvailable);
+  useEffect(() => watchSync(setSyncState), []);
   const [identity, set] = useState(null),
     [lobby, display] = useState(null),
     [msg, say] = useState(""),
@@ -124,7 +129,11 @@ export default function Account() {
   async function load(op = "lobby", body = {}) {
     try {
       const value = await request(op, body);
-      if (["register", "accept", "decline"].includes(op)) return load();
+      if (op === "accept") {
+        join(value);
+        return;
+      }
+      if (["register", "decline"].includes(op)) return load();
       display(value);
       say("");
     } catch (e) {
@@ -132,7 +141,7 @@ export default function Account() {
     }
   }
   useEffect(() => {
-    authReady.then((v) => {
+    accountIdentity().then((v) => {
       set(v);
       if (v.user) load();
     });
@@ -146,6 +155,7 @@ export default function Account() {
   }, [profile?.id, room]);
   async function sync() {
     say("Syncing…");
+    await syncProgress();
     try {
       const local = await archive(),
         remote = [];
@@ -175,26 +185,78 @@ export default function Account() {
   }, [profile?.id]);
   if (!configured)
     return (
-      <small>
-        Local profile · Google sign-in and friend games need server
-        configuration.
-      </small>
+      <div className="localStatus">
+        <b>Guest profile</b>
+        <small>
+          Progress is saved on this device. Google sign-in and friends aren’t
+          connected on this site yet.
+        </small>
+      </div>
     );
   if (!identity) return <small>Checking session…</small>;
   if (!identity.client) return <small>Account service offline</small>;
   if (!identity.user)
     return (
-      <button
-        className="primary"
-        onClick={() =>
-          identity.client.auth.signInWithOAuth({
-            provider: "google",
-            options: { redirectTo: location.origin + "/" },
-          })
-        }
-      >
-        Sign in with Google
-      </button>
+      <div className="localStatus">
+        <button
+          className="primary"
+          disabled={working}
+          onClick={async () => {
+            workingSet(true);
+            try {
+              const { signIn } = await import("./utils/supabase/client");
+              await signIn(identity.client);
+            } catch (e) {
+              say(
+                e.message || "Couldn't start Google sign-in. Please try again.",
+              );
+            } finally {
+              workingSet(false);
+            }
+          }}
+        >
+          Sign in with Google
+        </button>
+        <form
+          className="emailLink"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const email = e.currentTarget.elements.email.value.trim();
+            workingSet(true);
+            try {
+              const { sendLink } = await import("./utils/supabase/client");
+              await sendLink(identity.client, email);
+              say(
+                "Open the sign-in link in this browser. Check your spam folder if it’s missing.",
+              );
+            } catch (e) {
+              say(
+                e.message || "Couldn’t send a sign-in link. Try again later.",
+              );
+            } finally {
+              workingSet(false);
+            }
+          }}
+        >
+          <input
+            type="email"
+            name="email"
+            required
+            aria-label="Email address"
+            autoComplete="email"
+            placeholder="Email address"
+          />
+          <button disabled={working} type="submit">
+            Email me a link
+          </button>
+        </form>
+        <small role="status">
+          {msg ||
+            (returning
+              ? "Sign-in was interrupted. Please try again."
+              : "Sync training across devices and invite friends. Guest progress stays separate.")}
+        </small>
+      </div>
     );
   if (room)
     return (
@@ -214,13 +276,54 @@ export default function Account() {
         <b>{profile ? "@" + profile.handle : identity.user.email}</b>
         <button
           onClick={async () => {
-            await identity.client.auth.signOut();
-            location.reload();
+            if (
+              !(await syncProgress()) &&
+              !confirm(
+                "Progress is still on this device. Sign out before syncing?",
+              )
+            )
+              return;
+            const { error } = await identity.client.auth.signOut({
+              scope: "local",
+            });
+            if (error) say("Unable to sign out. Try again.");
+            else location.reload();
           }}
         >
           Sign out
         </button>
       </div>
+      <div className="row">
+        <small role="status">{syncState}</small>
+        <button onClick={() => (profile ? sync() : syncProgress())}>
+          Sync now
+        </button>
+      </div>
+      {guest && (
+        <button
+          onClick={async () => {
+            if (
+              !confirm(
+                "Copy this browser’s guest lessons, puzzles and repertoire to your account? The guest copy will stay here.",
+              )
+            )
+              return;
+            if (await copyGuest()) {
+              offerGuest(false);
+              say("Guest training copied.");
+            } else say("Unable to sync right now. Please try again.");
+          }}
+        >
+          Copy guest training to account
+        </button>
+      )}
+      {lobby && (
+        <b>
+          {profile
+            ? "Friends · " + friends.filter((f) => f.accepted).length
+            : "Choose a public player name"}
+        </b>
+      )}
       {lobby && (
         <form
           onSubmit={(e) => {
@@ -234,6 +337,7 @@ export default function Account() {
           <input
             name="handle"
             required
+            aria-label={profile ? "Friend’s handle" : "Your handle"}
             pattern={"[A-Za-z0-9_]{3,22}"}
             minLength={3}
             maxLength={22}
@@ -244,11 +348,23 @@ export default function Account() {
       )}
       {profile && (
         <>
-          <button onClick={sync}>Sync game history</button>
+          {!friends.length && (
+            <small>
+              Add a friend by their player name to invite them to a game.
+            </small>
+          )}
           {friends.map((f) => (
             <div className="row" key={f.id}>
               <b>{name(f)}</b>
-              {f.accepted ? (
+              {f.accepted &&
+              rooms.some(
+                (r) =>
+                  [r.sender, r.recipient].includes(
+                    f.sender === profile.id ? f.recipient : f.sender,
+                  ) && ["invited", "playing"].includes(r.state),
+              ) ? (
+                <small>Game open</small>
+              ) : f.accepted ? (
                 <button onClick={() => load("invite", { id: f.id })}>
                   Invite to play
                 </button>
@@ -260,10 +376,15 @@ export default function Account() {
                 <small>Pending</small>
               )}
               <button onClick={() => load("remove", { id: f.id })}>
-                Remove
+                {f.accepted
+                  ? "Remove"
+                  : f.sender === profile.id
+                    ? "Cancel"
+                    : "Decline"}
               </button>
             </div>
           ))}
+          {rooms.length > 0 && <b>Games with friends</b>}
           {rooms.map((r) => (
             <div className="row" key={r.id}>
               <b>{name(r)}</b>

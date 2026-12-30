@@ -85,7 +85,10 @@ function Board({
   React.useLayoutEffect(() => {
     callback.current = move;
   });
-  const stable = React.useCallback((m) => callback.current(m), []);
+  const stable = React.useCallback(
+    (m, legal) => callback.current(m, legal),
+    [],
+  );
   return (
     <Surface
       {...{
@@ -106,6 +109,28 @@ function Board({
     />
   );
 }
+// Coordinates and input targets are fixed until the board flips. Update only
+// the positions and highlights that changed, without replacing pointer targets.
+const Grid = React.memo(function Grid({
+  squares,
+  coords,
+  choose,
+  checkSquare,
+}) {
+  return squares.map((s, i) => (
+    <button
+      key={s}
+      className={"square " + (s === checkSquare ? " check" : "")}
+      onPointerDown={(e) => choose.current(s, e)}
+      onClick={(e) => {
+        if (!e.detail) choose.current(s);
+      }}
+    >
+      {coords && i % 8 === 0 && <b>{s[1]}</b>}
+      {coords && i >= 56 && <em>{s[0]}</em>}
+    </button>
+  ));
+});
 const Surface = React.memo(function Surface({
   game,
   flip,
@@ -160,15 +185,28 @@ const Surface = React.memo(function Surface({
     select(null);
     promote(null);
   }, [game, enabled, drawing, waiting]);
+  const rootFen = moves?.[0]?.before || (!moves?.length ? game.fen() : null);
+  const initialKeys = useMemo(() => {
+    if (moves == null) return null;
+    const base = moves.length ? new Chess(rootFen) : game;
+    return Object.fromEntries(
+      base
+        .board()
+        .flat()
+        .filter(Boolean)
+        .map((p) => [p.square, p.square + p.color + p.type]),
+    );
+  }, [rootFen, moves == null]);
   const { last, keys, pieces } = useMemo(() => {
     const history = moves ?? game.history({ verbose: true }),
       last = history.at(-1);
-    const keys = {};
-    for (let p of new Chess(history[0]?.before || game.fen())
-      .board()
-      .flat()
-      .filter(Boolean))
-      keys[p.square] = p.square + p.color + p.type;
+    const keys = { ...initialKeys };
+    if (!initialKeys)
+      for (let p of new Chess(history[0]?.before || game.fen())
+        .board()
+        .flat()
+        .filter(Boolean))
+        keys[p.square] = p.square + p.color + p.type;
     for (let m of history) {
       keys[m.to] = keys[m.from];
       delete keys[m.from];
@@ -211,9 +249,17 @@ const Surface = React.memo(function Surface({
   function play(to) {
     if (legal.some((m) => m.to === to && m.promotion)) promote([selected, to]);
     else if (waiting) pre(selected + to);
-    else move(selected + to);
+    else
+      move(
+        selected + to,
+        legal.find((m) => m.to === to),
+      );
     select(null);
   }
+  const chooseRef = useRef(null);
+  React.useLayoutEffect(() => {
+    chooseRef.current = choose;
+  });
   function choose(s, e) {
     if (promo || (e && !e.isPrimary) || start.current) return;
     if (drawing || e?.button === 2) {
@@ -326,6 +372,75 @@ const Surface = React.memo(function Surface({
       window.removeEventListener("scroll", refresh, true);
     };
   }, [flip]);
+  const previousSquares = useRef([]);
+  React.useLayoutEffect(() => {
+    const nodes = boardRef.current.children;
+    for (let i = 0; i < 64; i++) {
+      const s = squares[i],
+        p = game.get(s),
+        target = legal.some((m) => m.to === s);
+      const label =
+        s +
+        (p
+          ? " " + (p.color === "w" ? "white " : "black ") + pieceName[p.type]
+          : "");
+      const classes =
+        "square " +
+        (wrong === s
+          ? "wrong "
+          : waiting && premove?.includes(s)
+            ? "queued "
+            : "") +
+        (marks.includes(s) ? "marked " : "") +
+        ((i + (i >> 3)) % 2 ? "dark " : "") +
+        ([last?.to, last?.from].includes(s) ? "recent " : "") +
+        (enabled && s === selected ? "chosen " : "") +
+        (checked && p?.type === "k" && p.color === checked ? "check" : "") +
+        (target ? (p ? " captureTarget" : " legalTarget") : "");
+      const old = previousSquares.current[i];
+      if (old?.square !== s || old.label !== label)
+        nodes[i].setAttribute("aria-label", label);
+      if (old?.square !== s || old.classes !== classes)
+        nodes[i].className = classes;
+      previousSquares.current[i] = { square: s, label, classes };
+    }
+  }, [
+    squares,
+    game,
+    legal,
+    wrong,
+    waiting,
+    premove,
+    marks,
+    last,
+    enabled,
+    selected,
+    checked,
+  ]);
+  const images = useMemo(
+    () =>
+      pieces.map((p) => {
+        const s = p.square,
+          i = flip ? 63 - ordinal[s] : ordinal[s];
+        return (
+          <img
+            key={keys[s]}
+            alt=""
+            draggable="false"
+            data-square={s}
+            className="piece"
+            style={{
+              transform:
+                "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
+              "--wave": Math.abs((i % 8) - 3.5) * 24 + "ms",
+              zIndex: s === last?.to ? 4 : 2,
+            }}
+            src={pieceUrl(setName, p.color, p.type)}
+          />
+        );
+      }),
+    [pieces, keys, flip, last, setName],
+  );
   return (
     <div
       ref={boardRef}
@@ -371,71 +486,26 @@ const Surface = React.memo(function Surface({
         release();
       }}
     >
-      {squares.map((s, i) => {
-        const p = game.get(s),
-          target = legal.some((m) => m.to === s);
-        return (
-          <button
-            key={s}
-            aria-label={
-              s +
-              (p
-                ? " " +
-                  (p.color === "w" ? "white " : "black ") +
-                  pieceName[p.type]
-                : "")
-            }
-            className={
-              "square " +
-              (wrong === s
-                ? "wrong "
-                : waiting && premove?.includes(s)
-                  ? "queued "
-                  : "") +
-              (marks.includes(s) ? "marked " : "") +
-              ((i + (i >> 3)) % 2 ? "dark " : "") +
-              ([last?.to, last?.from].includes(s) ? "recent " : "") +
-              (enabled && s === selected ? "chosen " : "") +
-              (checked && p?.type === "k" && p.color === checked ? "check" : "")
-            }
-            onPointerDown={(e) => choose(s, e)}
-            onClick={(e) => {
-              if (!e.detail) choose(s);
-            }}
-          >
-            {coords && i % 8 === 0 && <b>{s[1]}</b>}
-            {coords && i >= 56 && <em>{s[0]}</em>}
-            {last?.to === s && (
-              <span
-                aria-hidden="true"
-                key={last.from}
-                className={last.captured ? "landing take" : "landing"}
-              />
-            )}
-            {target && <i className={p ? "capture" : ""} />}
-          </button>
-        );
-      })}
-      {pieces.map((p) => {
-        const s = p.square,
-          i = flip ? 63 - ordinal[s] : ordinal[s];
-        return (
-          <img
-            alt=""
-            draggable="false"
-            data-square={s}
-            key={keys[s]}
-            className="piece"
-            style={{
-              transform:
-                "translate3d(" + (i % 8) * 100 + "%," + (i >> 3) * 100 + "%,0)",
-              "--wave": Math.abs((i % 8) - 3.5) * 24 + "ms",
-              zIndex: s === last?.to ? 4 : 2,
-            }}
-            src={pieceUrl(setName, p.color, p.type)}
-          />
-        );
-      })}
+      <Grid
+        squares={squares}
+        coords={coords}
+        choose={chooseRef}
+        checkSquare={
+          checked ? game.findPiece({ color: checked, type: "k" })[0] : null
+        }
+      />
+      {last && (
+        <span
+          aria-hidden="true"
+          key={last.from + last.to}
+          className={last.captured ? "landing take" : "landing"}
+          style={{
+            left: ((squares.indexOf(last.to) % 8) + 0.08) * 12.5 + "%",
+            top: ((squares.indexOf(last.to) >> 3) + 0.08) * 12.5 + "%",
+          }}
+        />
+      )}
+      {images}
       {[...new Set([...marks, preview])]
         .filter((m) => m.length === 4)
         .map((m) => (

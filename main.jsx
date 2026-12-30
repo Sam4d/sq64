@@ -1,6 +1,7 @@
+import { startProgress, syncProgress, defaults } from "./progress";
 import { PieceSet } from "./pieces";
 import Account from "./Account";
-import { authReady } from "./identity";
+import { authReady, returning } from "./identity";
 import { Training } from "./Training";
 import { Storage, Share } from "./Extra";
 import React, {
@@ -40,7 +41,10 @@ import {
   Flag,
   Copy,
 } from "lucide-react";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/archivo";
+import "@fontsource/courier-prime/latin-400.css";
+import "@fontsource/courier-prime/latin-700.css";
+import "@fontsource/ibm-plex-serif/latin-500.css";
 import "./style.css";
 import { Evaluation } from "./Evaluation";
 import { comment, verdict, finalWords } from "./dialogue";
@@ -108,6 +112,14 @@ const phoneScreen = window.matchMedia(
 function saved(name, value) {
   const [v, set] = state(() => read(name, value));
   effect(() => write(name, v), [v]);
+  effect(() => {
+    if (!Object.hasOwn(defaults, name)) return;
+    const restore = ({ detail }) => {
+      if (detail.key === name) set(detail.value);
+    };
+    window.addEventListener("sq64-restore", restore);
+    return () => window.removeEventListener("sq64-restore", restore);
+  }, [name]);
   return [v, set];
 }
 const nav = {
@@ -173,9 +185,12 @@ function route() {
     ) || "Play"
   );
 }
-const resume = restore(route());
+let resume;
 const dayKey = () => new Date().toLocaleDateString("sv-SE");
 function App() {
+  effect(() => {
+    syncProgress();
+  }, []);
   // Earlier releases wrote the old Flat default on first visit.
   const [setName, choosePieces] = state(() => {
     const old = read("pieceSet", "icy_sea");
@@ -201,10 +216,7 @@ function Trainer({ setName, choosePieces }) {
   effect(() => {
     const err = () => say("Cloud sync paused. Open Profile to retry.");
     window.addEventListener("sync-error", err);
-    if (location.search.includes("code="))
-      authReady.then(({ user }) => {
-        if (user) show("Your progress");
-      });
+    if (returning) show("Your progress");
     return () => window.removeEventListener("sync-error", err);
   }, []);
   const [lab, launch] = state(null),
@@ -272,7 +284,7 @@ function Trainer({ setName, choosePieces }) {
     [failed, fail] = state(false),
     [search, query] = state(""),
     [fen, input] = state("");
-  const [night, dark] = saved("night", true);
+  const [night, dark] = saved("night", false);
   const [menu, expand] = state(false),
     [meter, toggleMeter] = saved("gameMeter", false);
   const [pendingTab, queueTab] = state("");
@@ -282,7 +294,10 @@ function Trainer({ setName, choosePieces }) {
     [storageError, storageFail] = state(false);
   effect(() => {
     const log = read("ratingLog", []);
-    if (log.at(-1)?.split(":")[1] !== String(rating))
+    if (
+      (log.length || rating !== 1000) &&
+      log.at(-1)?.split(":")[1] !== String(rating)
+    )
       write("ratingLog", [...log.slice(-364), Date.now() + ":" + rating]);
   }, [rating]);
   const id = useRef(resume?.id ?? Date.now()),
@@ -585,7 +600,7 @@ function Trainer({ setName, choosePieces }) {
     document.documentElement.dataset.mode = night ? "dark" : "light";
     document.querySelector('meta[name="theme-color"]').content = night
       ? "#101013"
-      : "#f4f1e6";
+      : "#e4e4e4";
   }, [night]);
   const log = useRef();
   const explorer = useMemo(() => {
@@ -740,7 +755,7 @@ function Trainer({ setName, choosePieces }) {
     flag(decision === "Draw");
     finish(decision);
   }
-  function commit(m) {
+  function commit(m, candidate) {
     if ((active || setup) && time) {
       if (paused.current) stamp.current = Date.now();
       const now = Date.now(),
@@ -756,7 +771,7 @@ function Trainer({ setName, choosePieces }) {
       stamp.current = now;
     }
     clear();
-    const a = new Chess(game.fen()).move(m);
+    const a = candidate ?? new Chess(game.fen()).move(m);
     // Preserve the verbose move for timeline() instead of making it twice.
     previous.current = [...visible, a];
     // A live checkmate is announced once by the result effect.
@@ -767,7 +782,7 @@ function Trainer({ setName, choosePieces }) {
     record(coach && past && moves[cursor] === a.lan ? moves : next);
     seek(cursor + 1);
   }
-  function move(m, approved = false) {
+  function move(m, approved = false, candidate) {
     petSaher(0);
     if (!enabled) return;
     if (active && caution && !approved) {
@@ -800,7 +815,7 @@ function Trainer({ setName, choosePieces }) {
     }
     if (setup) begin();
     if (task && !task.drill) {
-      let a = new Chess(game.fen()).move(m);
+      const a = candidate ?? new Chess(game.fen()).move(m);
       if (
         !approved &&
         a.lan !== task.line[cursor] &&
@@ -880,7 +895,7 @@ function Trainer({ setName, choosePieces }) {
         } else complete([...new Set([...done, task.name])]);
       }
     }
-    commit(m);
+    commit(m, candidate);
   }
   useTurns({
     waiting,
@@ -1054,6 +1069,7 @@ function Trainer({ setName, choosePieces }) {
     return () => clearTimeout(timer);
   }, [pet]);
   const taps = useRef(0);
+  const inGame = active && !outcome && !report;
   const quiet = active && tab === "Play" && !outcome;
   const [engineOn, switchEngine] = state(true);
   const quietIdle =
@@ -1117,6 +1133,32 @@ function Trainer({ setName, choosePieces }) {
     depth,
     lines,
   );
+  const stripAbove = phone && quiet;
+  const moveStrip =
+    setup || training ? null : (
+      <div className="moves" ref={log}>
+        {all.map(({ san: s }, i) => (
+          <button
+            disabled={active && !!time && !outcome}
+            key={i}
+            className={cursor === i + 1 ? "picked" : ""}
+            onClick={() => {
+              clear();
+              navigateMoves(i + 1);
+            }}
+          >
+            {(all[i].color === "w" || i === 0) && (
+              <small>
+                {all[i].before.split(" ")[5]}
+                {all[i].color === "w" ? "." : "…"}
+              </small>
+            )}
+            {s}
+            {coached && <Badge label={grades[i]?.label} />}
+          </button>
+        ))}
+      </div>
+    );
   const historyPanel =
     setup || training ? null : (
       <>
@@ -1133,30 +1175,7 @@ function Trainer({ setName, choosePieces }) {
         <div className="muted">
           {opening?.join(" · ") || "Starting position"}
         </div>
-        <div className="moves" ref={log}>
-          {all
-            .map((m) => m.san)
-            .map((s, i) => (
-              <button
-                disabled={active && !!time && !outcome}
-                key={i}
-                className={cursor === i + 1 ? "picked" : ""}
-                onClick={() => {
-                  clear();
-                  navigateMoves(i + 1);
-                }}
-              >
-                {(all[i].color === "w" || i === 0) && (
-                  <small>
-                    {all[i].before.split(" ")[5]}
-                    {all[i].color === "w" ? "." : "…"}
-                  </small>
-                )}
-                {s}
-                {coached && <Badge label={grades[i]?.label} />}
-              </button>
-            ))}
-        </div>
+        {!stripAbove && moveStrip}
         <div className="row controls">
           {(!active || !time || outcome) && (
             <>
@@ -1419,7 +1438,7 @@ function Trainer({ setName, choosePieces }) {
   );
   return (
     <div
-      className={"app" + (menu ? " expanded" : "")}
+      className={"app" + (inGame ? " inGame" : "") + (menu ? " expanded" : "")}
       data-theme={resolveBoard(palette, night)}
       onKeyDown={() => {
         if (sound) unlock();
@@ -1453,7 +1472,7 @@ function Trainer({ setName, choosePieces }) {
           <Settings />
         </Icon>
       </div>
-      <div className="phoneNav" inert={!!modal || menu}>
+      <div className="phoneNav" hidden={inGame} inert={!!modal || menu}>
         {Object.entries(nav).map(([name, I]) => (
           <button
             key={name}
@@ -1587,7 +1606,8 @@ function Trainer({ setName, choosePieces }) {
           key={tab + String(study)}
         >
           <section>
-            {aboveBoard && portrait}
+            {stripAbove && moveStrip}
+            {(aboveBoard || (stripAbove && !quietIdle)) && portrait}
             {!coach && !(phone && puzzle) && player(flip ? "w" : "b")}
             <div className="frame plain">
               <Board
@@ -1603,7 +1623,8 @@ function Trainer({ setName, choosePieces }) {
                 pre={pre}
                 wrong={wrong?.to}
                 hint={wrong ? "" : hint}
-                {...{ flip, move, coords }}
+                {...{ flip, coords }}
+                move={(m, candidate) => move(m, false, candidate)}
                 enabled={enabled && !(puzzle && puzzleLoading)}
               />
               {evaluation}
@@ -1684,7 +1705,7 @@ function Trainer({ setName, choosePieces }) {
                 />
               ) : null}
             </div>
-            {!aboveBoard && !quietIdle && portrait}
+            {!aboveBoard && !stripAbove && !quietIdle && portrait}
             {coach && base === initial && (
               <div className="panel">
                 <h2>Opening explorer</h2>
@@ -1981,7 +2002,11 @@ function Trainer({ setName, choosePieces }) {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+authReady.then((session) => {
+  startProgress(session);
+  resume = restore(route());
+  createRoot(document.getElementById("root")).render(<App />);
+});
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () =>
     navigator.serviceWorker

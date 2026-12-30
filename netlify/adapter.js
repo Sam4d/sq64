@@ -8,7 +8,8 @@ export function adapt(handler) {
         return this;
       },
       setHeader(k, v) {
-        headers.set(k, v);
+        if (Array.isArray(v)) for (const item of v) headers.append(k, item);
+        else headers.set(k, v);
       },
       end() {
         return new Response(null, { status, headers });
@@ -20,7 +21,10 @@ export function adapt(handler) {
     return handler(
       {
         method: request.method,
-        headers: Object.fromEntries(request.headers),
+        headers: {
+          host: new URL(request.url).host,
+          ...Object.fromEntries(request.headers),
+        },
         query: Object.fromEntries(new URL(request.url).searchParams),
         body: request.method === "POST" ? await request.json() : null,
       },

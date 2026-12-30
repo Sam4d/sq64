@@ -1,11 +1,13 @@
+import { requirePlayer } from "../utils/supabase/middleware.js";
+import { url } from "../utils/supabase/server.js";
 import { createClient } from "@supabase/supabase-js";
 import { changeMatch } from "../online.js";
 import { checkGame } from "../imports.js";
 export default async function social(req, res) {
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") return res.status(405).end();
-  const url = process.env.VITE_SUPABASE_URL,
-    secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const user = await requirePlayer(req, res);
+  if (!user) return;
+  const secret =
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !secret)
     return res
       .status(503)
@@ -13,9 +15,6 @@ export default async function social(req, res) {
   const db = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
-  const user = token && (await db.auth.getUser(token)).data.user;
-  if (!user) return res.status(401).json({ error: "Sign in again." });
   const me = user.id;
   try {
     const { op, handle, id, move, revision, items } = req.body;
@@ -57,9 +56,16 @@ export default async function social(req, res) {
         ),
       );
     else if (op === "friend") {
+      if (!/^[a-z0-9_]{3,22}$/.test(handle)) throw Error();
       const person = await get(
-        profiles().select().eq("handle", handle).single(),
+        profiles().select("id").eq("handle", handle).maybeSingle(),
       );
+      if (!person)
+        return res.status(404).json({ error: "No player has that handle." });
+      if (person.id === me)
+        return res
+          .status(400)
+          .json({ error: "Enter another player’s handle." });
       await get(links().insert({ sender: me, recipient: person.id }));
     } else if (op === "approve")
       await get(
@@ -117,13 +123,11 @@ export default async function social(req, res) {
       : [];
     return send({ profile, friends, rooms, people });
   } catch (e) {
-    return res
-      .status(400)
-      .json({
-        error:
-          e.code === "23505"
-            ? "Name or request already exists."
-            : "Action unavailable. Check the name or refresh the lobby.",
-      });
+    return res.status(400).json({
+      error:
+        e.code === "23505"
+          ? "Name or request already exists."
+          : "Action unavailable. Check the name or refresh the lobby.",
+    });
   }
 }

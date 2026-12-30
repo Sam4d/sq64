@@ -5,11 +5,11 @@ Browser chess training with Maia 3, Stockfish 19 and Saher. Run `npm ci` and `np
 - Play by clicking or dragging. Select Human-like to sample legal moves from Maia. Maia has a separate startup budget of 90 seconds and a four-second inference timeout. If loading or prediction fails, Saher identifies the Stockfish fallback. The model and ONNX runtime start loading on setup unless data saving is enabled. Stockfish uses a separate worker, a depth ceiling and a time budget.
 - The 200–2800 slider controls a target. Stockfish uses UCI_Elo from 1320 upward. Below that floor the engine mixes in beginner moves favoring captures and checks. Maia samples moves at the selected strength independently of puzzle progress. These targets are approximate. Local puzzle scores use the Elo expected score against the puzzle rating with K = 30.
 - Coach supports PGN replay, FEN positions, opening search, up to four clickable Stockfish lines scored from White’s perspective, PGN export and up to 12 alternative lines per study session. Saher uses rules for move explanations. Courses include 82 guided exercises in nine tracks with move-specific feedback. Only the teaching line is accepted, with alternate final puzzle checkmates allowed.
-- Progress and settings live in local storage on one browser. There is no account service or cross-device sync.
+- Guests save progress locally. [Configure Supabase](SETUP.md) for Google and email sign-in, synced training, game history and friend invitations.
 
 ## Appearance
 
-Choose Light or Dark in Settings. The board follows the interface by default. Select a preview to lock the board to that palette, or choose Match interface to restore automatic switching. Olive, Sage, Slate and Walnut remain available in the Board menu.
+Choose Light or Dark in Settings. The interface pairs Archivo with Courier Prime and IBM Plex Serif on a neutral palette with magenta accents. The board follows the interface by default. Select a preview to lock the board to that palette, or choose Match interface to restore automatic switching. Olive, Sage, Slate and Walnut remain available in the Board menu.
 
 ![Brutalist Light and Brutalist Dark after 1. e4 c5 2. Nf3 d6 3. d4](docs/boards.png)
 

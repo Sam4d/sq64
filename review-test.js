@@ -24,8 +24,6 @@ const shot = async (name) => {
 };
 await p.goto(process.env.URL || "http://localhost:4174/");
 await icon("Navigation");
-await icon("Light mode");
-await icon("Navigation");
 await icon("Dark mode");
 await icon("Coach");
 await shot("dark");
@@ -34,13 +32,13 @@ await click("Start game");
 for (let i = 0; i < 4; i++) {
   const srcs = ["e2", "g1", "d2", "b1"];
   await p.locator('[aria-label^="' + srcs[i] + '"]').tap();
-  if (!(await p.locator(".square i").count())) {
+  if (!(await p.locator(".legalTarget,.captureTarget").count())) {
     for (const piece of await p.locator('.square[aria-label*="white"]').all()) {
       await piece.tap();
-      if (await p.locator(".square i").count()) break;
+      if (await p.locator(".legalTarget,.captureTarget").count()) break;
     }
   }
-  await p.locator(".square:has(i)").first().tap();
+  await p.locator(".legalTarget,.captureTarget").first().tap();
   const a = Date.now();
   await p.waitForSelector(".moves button:nth-child(" + (i * 2 + 2) + ")");
   console.log("reply", Date.now() - a);

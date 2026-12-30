@@ -9,7 +9,7 @@
 }
 :root {
   font:
-    14px "Inter Variable",
+    14px "Archivo Variable",
     sans-serif;
   letter-spacing: -0.18px;
   color-scheme: light;
@@ -309,21 +309,18 @@ section {
   min-width: 0;
 }
 main:has(.frame .eval) {
-  --eval-height: 16px;
+  --eval-height: 30px;
 }
 .eval {
-  height: 16px;
+  height: 22px;
+  margin:8px 8px 0;
   position: relative;
   overflow: hidden;
   background: #2c3037;
   box-shadow: inset 0 0 0 1px #9297a63b;
   isolation: isolate;
   font-variant-numeric: tabular-nums;
-  border-radius: 0 0 6px 6px;
-}
-.frame:has(.eval) .board {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+  border-radius: 7px;
 }
 .eval div {
   position: absolute;
@@ -337,9 +334,9 @@ main:has(.frame .eval) {
 }
 .eval span {
   position: absolute;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
-  line-height: 16px;
+  line-height: 22px;
 }
 .eval::after {
   content: "";
@@ -404,13 +401,14 @@ main:has(.frame .eval) {
 .check {
   background: #ec907e;
 }
-.square i {
+.square.legalTarget::after,.square.captureTarget::after {
+  content:"";
   background: #08302445;
   width: 31%;
   height: 31%;
   border-radius: 50%;
 }
-.square .capture {
+.square.captureTarget::after {
   background: none;
   width: 96%;
   height: 96%;

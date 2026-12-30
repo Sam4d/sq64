@@ -38,9 +38,9 @@ try {
     await p.screenshot({ path: "/tmp/layout" + width + ".png" });
     assert(
       board.y >= bubble.y + bubble.height &&
-        bar.y >= board.y + board.height - 1 &&
-        Math.abs(bar.width - board.width) < 1 &&
-        bar.height <= 18,
+        bar.y >= board.y + board.height + 6 &&
+        Math.abs(bar.width + 16 - board.width) < 1 &&
+        bar.height >= 22,
     );
     assert(cta.y + cta.height <= nav.y + 1);
     assert.equal(

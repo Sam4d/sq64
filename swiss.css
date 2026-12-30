@@ -1,45 +1,45 @@
 /* Paper and ink. The rail and the board use independent color pairs. */
 :root {
-  --bg: #f4f1e6;
-  --surface: #fffef7;
-  --ink: #101013;
-  --muted: #4d4d53;
-  --raised: #e7e5db;
-  --border: #aba99f;
-  --accent: #203bd1;
-  --selected: #d9e2ff;
-  --hover: #d7d6cc;
-  --action: #ff582b;
-  --spot: #243ded;
-  --spot-ink: white;
-  --signal: #ffde28;
-  --rail-bg: #2039d7;
-  --rail-ink: white;
-  --error: #b61b12;
+  --bg: #e4e4e4;
+  --surface: #e4e4e4;
+  --ink: #0a0a0a;
+  --muted: #474747;
+  --raised: #efefef;
+  --border: #969696;
+  --accent: #930078;
+  --selected: #f6c6ee;
+  --hover: #f6f6f6;
+  --action: #ee21d6;
+  --spot: var(--ink);
+  --spot-ink: var(--bg);
+  --signal: #ff63e5;
+  --rail-bg: var(--bg);
+  --rail-ink: var(--ink);
+  --error: #ac1818;
 }
 :root[data-mode="dark"] {
   --bg: #101013;
-  --surface: #1b1b21;
-  --ink: #f6f4eb;
-  --muted: #bcbac9;
-  --raised: #303038;
-  --border: #575761;
-  --accent: #d3ff36;
-  --selected: #353e22;
-  --hover: #40404d;
-  --action: #d3ff36;
-  --spot: #ad92ff;
-  --spot-ink: #101013;
-  --signal: #ff724d;
-  --rail-bg: #ad92ff;
-  --rail-ink: #101013;
-  --error: #ff8271;
+  --surface: #19191c;
+  --ink: #f3f3f3;
+  --muted: #b7b7bb;
+  --raised: #28282b;
+  --border: #626267;
+  --accent: #ff74e6;
+  --selected: #511845;
+  --hover: #353539;
+  --action: #f348d6;
+  --spot: var(--ink);
+  --spot-ink: var(--bg);
+  --signal: #ff94e9;
+  --rail-bg: var(--bg);
+  --rail-ink: var(--ink);
+  --error: #ff8888;
 }
 .app {
   --black: #101013;
   --rule: color-mix(in srgb, var(--ink) 78%, var(--surface));
-  --shadow: 3px 3px 0 var(--rule);
-  --type: ui-monospace, "Liberation Mono", monospace;
+  --shadow: none;
+  --type: "Courier Prime", monospace;
 }
 .app :is(h1, h2, .logo) {
   font-weight: 900;
@@ -109,9 +109,7 @@
 .app :is(nav, .phoneNav) button[aria-current] {
   color: var(--black);
   background: var(--action);
-  box-shadow:
-    inset 0 0 0 2px var(--black),
-    2px 2px var(--black);
+  box-shadow: none;
 }
 .app nav button.current:before {
   display: none;
@@ -171,23 +169,25 @@
 .app aside > .saher,
 .app .back .panel.finish {
   background: var(--surface);
-  border: 1px solid var(--rule);
+  border: 0;
+  border-top: 4px solid var(--ink);
   border-radius: 0;
-  box-shadow: inset 0 3px var(--spot);
+  box-shadow: none;
 }
 .app .back {
   background: #080813af;
   backdrop-filter: none;
 }
 .app .back .panel {
-  box-shadow: 6px 6px var(--spot);
+  box-shadow: none;
   border: 2px solid var(--ink);
 }
 .app .setup .panel > .row:first-child,
 .app .shelf > .row:first-child {
-  background: var(--spot);
-  color: var(--spot-ink);
-  padding: 6px 9px;
+  background: transparent;
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+  padding: 0 0 10px;
   margin: 0;
   gap: 4px;
 }
@@ -219,7 +219,7 @@
 .app .courseFilters select {
   border: 1px solid var(--rule);
   background: var(--raised);
-  box-shadow: inset 0 -2px color-mix(in srgb, var(--ink) 18%, transparent);
+  box-shadow: none;
   border-radius: 0;
   color: var(--ink);
   font-weight: 700;
@@ -255,7 +255,7 @@
 }
 .app .opponentSetup label strong {
   font:
-    900 19px/1 "Inter Variable",
+    900 19px/1 "Archivo Variable",
     sans-serif;
 }
 .app .matchName b {
@@ -307,7 +307,7 @@
 }
 .app .panel button.primary:not(.quiet .primary):enabled:active,
 .app .lab button.primary:enabled:active {
-  transform: translate(3px, 3px);
+  transform: translateY(1px);
   box-shadow: none;
 }
 .app .clock {
@@ -337,7 +337,7 @@
 .app .shelf button.daily {
   border: 1px solid var(--rule);
   border-radius: 0;
-  box-shadow: 2px 2px var(--rule);
+  box-shadow: none;
 }
 .app .shelf button.daily {
   background: var(--action);
@@ -463,16 +463,16 @@
 }
 /* The board can stay fixed while the interface changes mode. */
 [data-theme="Brutalist Light"] {
-  --light: #fff3cb;
-  --dark: #4063df;
-  --move: #ffe02f;
-  --pick: #ff8050;
+  --light: #f7f6f4;
+  --dark: #a7a5a8;
+  --move: #ff90ed;
+  --pick: #f45cdc;
 }
 [data-theme="Brutalist Dark"] {
-  --light: #c3b3fe;
-  --dark: #6053ad;
-  --move: #d3ff36;
-  --pick: #75eacb;
+  --light: #c6c4c7;
+  --dark: #656368;
+  --move: #ff77e4;
+  --pick: #ffb6ef;
 }
 .app[data-theme^="Brutalist"] .board {
   outline: 2px solid var(--rule);
@@ -509,12 +509,12 @@
 .app[data-theme^="Brutalist"] .square.queued {
   background: #ff85ce !important;
 }
-.app[data-theme^="Brutalist"] .square i {
+.app[data-theme^="Brutalist"] .square.legalTarget::after {
   background: var(--guide);
   width: 25%;
   height: 25%;
 }
-.app[data-theme^="Brutalist"] .square i.capture {
+.app[data-theme^="Brutalist"] .square.captureTarget::after {
   width: 94%;
   height: 94%;
   background: none;
@@ -530,22 +530,258 @@
   font-weight: 800;
 }
 .app[data-theme^="Brutalist"] .board .piece:not(.held) {
-  filter: drop-shadow(0 1px 0 #fff9) drop-shadow(0 2px 0 #10101380);
+  filter: none;
 }
-.app[data-theme^="Brutalist"] .square .landing {
+.app[data-theme^="Brutalist"] .board > .landing {
   border-radius: 0;
   border-color: #101013;
 }
 .app[data-theme^="Brutalist"] .arrow:not(.planRoute) {
-  color: #ff5935;
+  color: #d600ac;
 }
 @media (hover: hover) {
-  .app[data-theme^="Brutalist"] .square:hover i {
+  .app[data-theme^="Brutalist"] .square.legalTarget:hover::after {
     outline: 3px solid var(--guide);
     outline-offset: 2px;
   }
   .app .boardSamples button:hover,
   .app .appearance .seg button:hover {
     box-shadow: inset 0 -4px var(--action);
+  }
+}
+
+/* Type specimen layout */
+.app .setup .panel,
+.app .setup aside > .saher,
+.app .study aside > .panel,
+.app .study aside > .saher {
+  padding-inline: 0;
+  background: transparent;
+}
+.app .setup h1,
+.app .shelf h1 {
+  font-weight: 850;
+  letter-spacing: -0.055em;
+  text-transform: none;
+}
+.app .setup .seg,
+.app .setup .choices {
+  gap: 0;
+  border-block: 1px solid var(--ink);
+}
+.app .setup :is(.seg, .choices) button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .setup :is(.seg, .choices) button.picked {
+  background: var(--spot);
+  color: var(--spot-ink);
+  box-shadow: none;
+}
+.app .setup .panel > .start {
+  border: none;
+  color: #090909;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+.app .playerName,
+.app .matchName b,
+.app .reviewTop h2,
+.app .moves button,
+.app .continuation button,
+.app .price,
+.app .classRow > button {
+  font-family: var(--type);
+  letter-spacing: -0.04em;
+}
+.app .setup .matchName b {
+  font-size: clamp(17px, 1.55vw, 23px);
+}
+.app .saher p,
+.app .speechBubble p,
+.app .shelf p,
+.app .lessonText {
+  font-family: "IBM Plex Serif", serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.app .player .avatar.me {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.app .eval {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--ink);
+  font-family: var(--type);
+}
+.app .clock.running,
+.app .moves button.picked {
+  background: var(--action);
+  color: #080808;
+}
+.app .player .badge {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.app .setup .matchName .rival {
+  box-shadow: none;
+}
+.app .saher .speechBubble {
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app .saher .speechBubble b,
+.app .saher .speechBubble small {
+  color: var(--ink);
+}
+.app .study .scorePreview {
+  background: var(--ink);
+  color: var(--bg);
+}
+.app .study .scorePreview[aria-pressed="true"],
+.app .engineSwitch[aria-checked="true"] i {
+  color: #080808;
+  background: var(--action);
+}
+.app .study .continuation {
+  border-bottom: 1px solid var(--border);
+}
+.app .panel .graph,
+.app .panel .summary,
+.app .panel .eval,
+.app .panel .stat,
+.app .panel .phaseTable {
+  border-radius: 0;
+}
+.app .review .tabs button.picked {
+  background: var(--ink);
+  color: var(--bg);
+}
+.app .setup .limits,
+.app .setup label {
+  text-transform: none;
+}
+.app .logo {
+  letter-spacing: -0.065em;
+}
+.app nav button.current {
+  background: var(--action);
+  color: var(--black);
+}
+.app .profile:hover {
+  background: var(--action);
+  color: var(--black);
+}
+.app .study .panel:first-child > .controls button,
+.app .study .panel:first-child > .positionHeader button {
+  border: 0;
+  background: none;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 600px) {
+  .app .mobileBar {
+    border-bottom: 3px solid var(--ink);
+  }
+  .app .phoneNav {
+    border-top: 1px solid var(--ink);
+  }
+  .app .setup .panel {
+    padding-inline: 4px;
+  }
+  .app main .saher .speechBubble {
+    border-top: 1px solid var(--ink);
+  }
+  .app main .saher .speechBubble p {
+    font-size: 13px;
+  }
+  .app main.playing .panel,
+  .app main.study .panel:first-child,
+  .app main.training .panel:has(.puzzleTitle) {
+    padding-inline: 10px;
+  }
+  .app main.quiet .panel button.primary:has(svg) {
+    background: var(--raised);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+  }
+  .app main.study .candidates .row button {
+    background: none;
+  }
+  .app .playing .panel .moves button {
+    font-size: 13px;
+  }
+  .app .setup .panel .matchName b {
+    font-size: 15px;
+  }
+}
+.app .emailLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.app .emailLink input,
+.app .emailLink button {
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid var(--ink);
+  padding: 7px;
+  font-size: 14px;
+}
+.app .emailLink input {
+  font-size: 16px;
+}
+.app .emailLink button {
+  background: var(--ink);
+  color: var(--bg);
+}
+.app .localStatus > .primary {
+  min-height: 46px;
+}
+.app .setup .panel button.primary.start {
+  font-size: 18px;
+  text-transform: none;
+  letter-spacing: -0.02em;
+}
+.app .setup .matchName b,
+.app .playerName {
+  font-size: 16px;
+}
+.app .study .continuation button[aria-pressed="true"] {
+  background: var(--action);
+  color: #080808;
+}
+.app .setup .seg button,
+.app .setup .choices button,
+.app .phoneNav button {
+  font-weight: 600;
+}
+.app .puzzleLevel {
+  letter-spacing: 0;
+}
+@media (max-width: 600px) and (max-height: 730px) {
+  .app .training .panel .puzzleLevel {
+    font-size: 11px;
+    letter-spacing: -0.04em;
+    text-transform: none;
+  }
+  .app .training .panel .puzzleTitle strong {
+    font-size: 14px;
+  }
+  .app main.training:has(.puzzleTitle) {
+    --w: min(
+      100vw,
+      max(225px, calc(100dvh - 299px - env(safe-area-inset-bottom)))
+    );
+  }
+}
+@media (max-width: 380px) {
+  .app .setup .playerName,
+  .app .playing .playerName {
+    font-size: 14px;
   }
 }

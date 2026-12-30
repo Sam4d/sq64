@@ -1,3 +1,4 @@
+import { storageKey } from "./progress";
 import React, { useState } from "react";
 import { archive } from "./archive";
 import { mergeGames, cacheReview } from "./archive";
@@ -32,7 +33,7 @@ function backup(games) {
   const progress = {};
   for (const key of keys) {
     try {
-      progress[key] = JSON.parse(localStorage.getItem(key));
+      progress[key] = JSON.parse(localStorage.getItem(storageKey(key)));
     } catch {}
   }
   const a = document.createElement("a");
@@ -127,7 +128,10 @@ export function GameTools({ games, refresh, book, active }) {
     await mergeGames(fresh);
     for (const key of keys)
       if (data.progress[key] != null)
-        localStorage.setItem(key, JSON.stringify(data.progress[key]));
+        localStorage.setItem(
+          storageKey(key),
+          JSON.stringify(data.progress[key]),
+        );
     location.reload();
   }
   const onFile = (callback) => (e) => {
